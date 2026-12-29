@@ -50,6 +50,26 @@ public final class FileUtils {
         }
     }
 
+    public static String readText(Path file) {
+        try {
+            return Files.readString(file, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not read " + file, e);
+        }
+    }
+
+    public static void writeText(Path file, String text) {
+        try {
+            Path parent = file.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            Files.writeString(file, text, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not write " + file, e);
+        }
+    }
+
     public static List<Path> listFiles(Path folder, String glob) {
         if (!Files.isDirectory(folder)) {
             return Collections.emptyList();

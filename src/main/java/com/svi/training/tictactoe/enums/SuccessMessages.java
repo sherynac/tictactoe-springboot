@@ -1,7 +1,10 @@
 package com.svi.training.tictactoe.enums;
 
 public enum SuccessMessages {
-    PLAYER_CREATED( "Player created successfully!");
+    PLAYER_CREATED( "Player created successfully!"),
+    ROOM_CREATED("Room created successfully!"),
+    GAME_STARTED("Game has started successfully!"),
+    JOIN_SUCCESS("Player has joined successfully!");
 
     private final String message;
 
