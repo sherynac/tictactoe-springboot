@@ -1,10 +1,8 @@
 package com.svi.training.tictactoe.config;
 
+import com.svi.training.tictactoe.util.FileUtils;
 import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Component;
-
-import java.io.IOException;
-import java.nio.file.Files;
 
 @Component
 public class RecordsInitializer {
@@ -16,10 +14,10 @@ public class RecordsInitializer {
     }
 
     @PostConstruct
-    public void initialize() throws IOException {
-        Files.createDirectories(config.getGamesPath());
-        Files.createDirectories(config.getPlayersPath());
-        Files.createDirectories(config.getRoomsPath());
-        Files.createDirectories(config.getPlayerGamesPath());
+    public void initialize() {
+        FileUtils.createDirectories(config.getGamesPath());
+        FileUtils.createDirectories(config.getPlayersPath());
+        FileUtils.createDirectories(config.getRoomsPath());
+        FileUtils.createDirectories(config.getPlayerGamesPath());
     }
 }
