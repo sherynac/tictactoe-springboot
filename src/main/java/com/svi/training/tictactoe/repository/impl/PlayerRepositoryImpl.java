@@ -21,16 +21,16 @@ public class PlayerRepositoryImpl implements PlayerRepository {
 
     public PlayerRepositoryImpl(RecordsConfig config) {
         this.playersPath = config.getPlayersPath();
-        FileUtil.createDirectories(playersPath);
     }
 
     @Override
     public void save(Player player) {
         Path file = playersPath.resolve(player.getPlayerId() + "_info.txt");
         List<String> values = List.of(
-                player.getPlayerId().toString(),
                 player.getPlayerName(),
-                player.getPlayerStatus().name()
+                player.getPlayerStatus().name(),
+                FileUtil.formatOptionalUuid(player.getCurrentRoomId()),
+                player.getGameIds().isEmpty() ? "-" : String.join("|", player.getGameIds().stream().map(UUID::toString).toList())
         );
         FileUtil.writeText(file, FileUtil.formatRecord(values));
     }
@@ -62,13 +62,19 @@ public class PlayerRepositoryImpl implements PlayerRepository {
 
     private Player readPlayerInfo(Path path) {
         List<String> values = FileUtil.parseRecord(FileUtil.readText(path));
-        if (values.size() != 3) {
+        if (values.size() != 4) {
             throw new IllegalStateException("Invalid player info file: " + path);
         }
         Player player = new Player();
-        player.setPlayerId(UUID.fromString(values.get(0).trim()));
-        player.setPlayerName(values.get(1));
-        player.setPlayerStatus(PlayerStatus.valueOf(values.get(2).trim()));
+        player.setPlayerId(UUID.fromString(path.getFileName().toString().replace("_info.txt", "")));
+        player.setPlayerName(values.get(0));
+        player.setPlayerStatus(PlayerStatus.valueOf(values.get(1).trim()));
+        player.setCurrentRoomId(FileUtil.parseOptionalUuid(values.get(2).trim()));
+        if (!"-".equals(values.get(3))) {
+            for (String id : values.get(3).split("[|]")) {
+                player.getGameIds().add(UUID.fromString(id));
+            }
+        }
         return player;
     }
 }

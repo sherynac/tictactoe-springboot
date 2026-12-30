@@ -2,6 +2,7 @@ package com.svi.training.tictactoe.controller;
 
 import com.svi.training.tictactoe.dto.request.player.CreatePlayerRequest;
 import com.svi.training.tictactoe.dto.response.player.CreatePlayerResponse;
+import com.svi.training.tictactoe.dto.response.player.PagedGamesResponse;
 import com.svi.training.tictactoe.dto.response.player.PlayerStatsResponse;
 import com.svi.training.tictactoe.service.PlayerService;
 import jakarta.validation.Valid;
@@ -10,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 
 @RestController
@@ -35,10 +37,12 @@ public class PlayerController {
                 .body(responses);
     }
 
-//    @GetMapping("/{playerId}/games")
-//    public ResponseEntity<List<PlayerInfoResponse>> getPlayerGames(@Valid @PathVariable UUID playerId) {
-//
-//
-//    }
+    @GetMapping("/{playerId}/games")
+    public ResponseEntity<PagedGamesResponse> getPlayerGames(@Valid @PathVariable UUID playerId,
+                                                                   @RequestParam(defaultValue = "1") int page) {
+        PagedGamesResponse responses = playerService.getPlayerGames(playerId, page);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(responses);
+    }
 
 }
