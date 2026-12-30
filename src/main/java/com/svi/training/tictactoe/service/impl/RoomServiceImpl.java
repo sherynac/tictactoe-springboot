@@ -3,8 +3,8 @@ package com.svi.training.tictactoe.service.impl;
 import com.svi.training.tictactoe.dto.request.room.CreateRoomRequest;
 import com.svi.training.tictactoe.dto.request.room.JoinRoomRequest;
 import com.svi.training.tictactoe.dto.request.room.LeaveRoomRequest;
+import com.svi.training.tictactoe.dto.response.room.RoomLookupResponse;
 import com.svi.training.tictactoe.exception.RoomMembershipException;
-import org.springframework.context.ApplicationEventPublisher;
 import com.svi.training.tictactoe.dto.response.room.CreateRoomResponse;
 import com.svi.training.tictactoe.dto.response.room.JoinRoomResponse;
 import com.svi.training.tictactoe.dto.response.room.WatchRoomResponse;
@@ -44,18 +44,19 @@ public class RoomServiceImpl implements RoomService {
     private final GameService gameService;
     private final GameMapper gameMapper;
     private final RoomGameCoordinator coordinator;
-    private final ScoreService scores;
+    private final ScoreService scoreService;
     private final LifecycleLock lock;
 
-    public RoomServiceImpl(RoomRepository roomRepository, PlayerRepository playerRepository, RoomMapper roomMapper,
-                           GameService gameService, GameMapper gameMapper, RoomGameCoordinator coordinator,
-                           LifecycleLock lock, ScoreService scores) {
-        this.scores = scores;
+    public RoomServiceImpl(RoomRepository roomRepository, PlayerRepository playerRepository,
+                           RoomMapper roomMapper, GameMapper gameMapper,
+                           GameService gameService, ScoreService scoreService,
+                           RoomGameCoordinator coordinator, LifecycleLock lock) {
         this.roomRepository = roomRepository;
         this.playerRepository = playerRepository;
-        this.roomMapper = roomMapper;
-        this.gameService = gameService;
         this.gameMapper = gameMapper;
+        this.roomMapper = roomMapper;
+        this.scoreService = scoreService;
+        this.gameService = gameService;
         this.coordinator = coordinator;
         this.lock = lock;
     }
@@ -77,21 +78,34 @@ public class RoomServiceImpl implements RoomService {
             } while (roomRepository.existsByRoomKey(roomKey));
 
             Room room = roomMapper.toEntity(hostPlayerId, roomKey);
+
             roomRepository.save(room);
-            scores.getScore(room.getRoomId());
+            scoreService.updateScore(room.getRoomId());
             playerRepository.updateRoom(hostPlayerId, room.getRoomId(), PlayerStatus.IN_ROOM);
+
             log.info("Room created roomId={} hostPlayerId={}", room.getRoomId(), hostPlayerId);
+
             return roomMapper.toCreateRoomResponse(room, PlayerSymbol.X);
+        }
+    }
+
+    @Override
+    public RoomLookupResponse findRoom(String roomKey) {
+        synchronized (lock) {
+            Room room = EntityUtil.getOrThrow(
+                    roomRepository.findByRoomKey(RoomKeyGenerator.normalize(roomKey)),
+                    ErrorMessages.ROOM_NOT_FOUND.getMessage());
+            return new RoomLookupResponse(room.getRoomId());
         }
     }
 
     @Override
     public void leaveRoom(UUID roomId, LeaveRoomRequest request) {
         synchronized (lock) {
-            Room room = EntityUtil.getOrThrow(roomRepository.findById(roomId), ErrorMessages.ROOM_NOT_FOUND.getMessage());
-            UUID player = request.playerId();
+            Room room = findRoomById(roomId);
+            UUID playerId = request.playerId();
 
-            if (!player.equals(room.getHostPlayerId()) && !player.equals(room.getGuestPlayerId())) {
+            if (!playerId.equals(room.getHostPlayerId()) && !playerId.equals(room.getGuestPlayerId())) {
                 throw new RoomMembershipException(ErrorMessages.PLAYER_NOT_IN_ROOM.getMessage());
             }
 
@@ -101,19 +115,18 @@ public class RoomServiceImpl implements RoomService {
 
             room.setRoomStatus(RoomStatus.CLOSED);
             room.setRematchRequestedBy(null);
-
             roomRepository.save(room);
 
-            playerRepository.findById(player)
-                    .filter(p -> roomId.equals(p.getCurrentRoomId()))
-                    .ifPresent(p -> playerRepository.updateRoom(player, null, PlayerStatus.AVAILABLE));
+            playerRepository.findById(playerId)
+                    .filter(player -> roomId.equals(player.getCurrentRoomId()))
+                    .ifPresent(player -> playerRepository.updateRoom(playerId, null, PlayerStatus.AVAILABLE));
         }
     }
 
     @Override
-    public JoinRoomResponse joinRoom(String roomKey, JoinRoomRequest request) {
+    public JoinRoomResponse joinRoom(UUID roomId, JoinRoomRequest request) {
         synchronized (lock) {
-            Room room = findRoomByKey(roomKey);
+            Room room = findRoomById(roomId);
             UUID playerId = request.playerId();
             EntityUtil.getOrThrow(playerRepository.findById(playerId), ErrorMessages.PLAYER_NOT_FOUND.getMessage());
 
@@ -152,14 +165,14 @@ public class RoomServiceImpl implements RoomService {
     }
 
     @Override
-    public WatchRoomResponse watchRoom(String roomKey) {
+    public WatchRoomResponse watchRoom(UUID roomId) {
         synchronized (lock) {
-            return readWatchRoom(roomKey);
+            return readWatchRoom(roomId);
         }
     }
 
-    private WatchRoomResponse readWatchRoom(String roomKey) {
-        Room room = findRoomByKey(roomKey);
+    private WatchRoomResponse readWatchRoom(UUID roomId) {
+        Room room = findRoomById(roomId);
         if (room.getRoomStatus() != RoomStatus.IN_GAME && room.getRoomStatus() != RoomStatus.FINISHED) {
             throw new RoomConflictException(ErrorMessages.ROOM_NOT_IN_GAME.getMessage());
         }
@@ -167,9 +180,8 @@ public class RoomServiceImpl implements RoomService {
                 gameMapper.toGameInfoResponse(gameService.getGame(room.getCurrentGameId())));
     }
 
-    private Room findRoomByKey(String roomKey) {
-        return EntityUtil.getOrThrow(
-                roomRepository.findByRoomKey(RoomKeyGenerator.normalize(roomKey)),
+    private Room findRoomById(UUID roomId) {
+        return EntityUtil.getOrThrow(roomRepository.findById(roomId),
                 ErrorMessages.ROOM_NOT_FOUND.getMessage());
     }
 
