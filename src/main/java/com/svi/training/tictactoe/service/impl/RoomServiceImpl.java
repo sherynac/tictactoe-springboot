@@ -3,9 +3,6 @@ package com.svi.training.tictactoe.service.impl;
 import com.svi.training.tictactoe.dto.request.room.CreateRoomRequest;
 import com.svi.training.tictactoe.dto.request.room.JoinRoomRequest;
 import com.svi.training.tictactoe.dto.request.room.LeaveRoomRequest;
-import com.svi.training.tictactoe.dto.response.room.LeaveRoomResponse;
-import com.svi.training.tictactoe.dto.response.room.LobbyRoomsResponse;
-import com.svi.training.tictactoe.event.RoomLobbyChangedEvent;
 import com.svi.training.tictactoe.exception.RoomMembershipException;
 import org.springframework.context.ApplicationEventPublisher;
 import com.svi.training.tictactoe.dto.response.room.CreateRoomResponse;
@@ -15,6 +12,7 @@ import com.svi.training.tictactoe.entity.Game;
 import com.svi.training.tictactoe.entity.Room;
 import com.svi.training.tictactoe.enums.ErrorMessages;
 import com.svi.training.tictactoe.enums.PlayerSymbol;
+import com.svi.training.tictactoe.enums.PlayerStatus;
 import com.svi.training.tictactoe.enums.RoomStatus;
 import com.svi.training.tictactoe.exception.RoomConflictException;
 import com.svi.training.tictactoe.exception.RoomFullException;
@@ -25,6 +23,7 @@ import com.svi.training.tictactoe.repository.RoomRepository;
 import com.svi.training.tictactoe.service.GameService;
 import com.svi.training.tictactoe.service.RoomGameCoordinator;
 import com.svi.training.tictactoe.service.LifecycleLock;
+import com.svi.training.tictactoe.service.ScoreService;
 import com.svi.training.tictactoe.service.RoomService;
 import com.svi.training.tictactoe.util.EntityUtil;
 import com.svi.training.tictactoe.util.RoomKeyGenerator;
@@ -45,12 +44,13 @@ public class RoomServiceImpl implements RoomService {
     private final GameService gameService;
     private final GameMapper gameMapper;
     private final RoomGameCoordinator coordinator;
+    private final ScoreService scores;
     private final LifecycleLock lock;
-    private final ApplicationEventPublisher events;
 
     public RoomServiceImpl(RoomRepository roomRepository, PlayerRepository playerRepository, RoomMapper roomMapper,
                            GameService gameService, GameMapper gameMapper, RoomGameCoordinator coordinator,
-                           LifecycleLock lock, ApplicationEventPublisher events) {
+                           LifecycleLock lock, ScoreService scores) {
+        this.scores = scores;
         this.roomRepository = roomRepository;
         this.playerRepository = playerRepository;
         this.roomMapper = roomMapper;
@@ -58,7 +58,6 @@ public class RoomServiceImpl implements RoomService {
         this.gameMapper = gameMapper;
         this.coordinator = coordinator;
         this.lock = lock;
-        this.events = events;
     }
 
     @Override
@@ -79,35 +78,35 @@ public class RoomServiceImpl implements RoomService {
 
             Room room = roomMapper.toEntity(hostPlayerId, roomKey);
             roomRepository.save(room);
-            events.publishEvent(new RoomLobbyChangedEvent(RoomMapper.toLobbyRooms(roomRepository.findAll())));
+            scores.getScore(room.getRoomId());
+            playerRepository.updateRoom(hostPlayerId, room.getRoomId(), PlayerStatus.IN_ROOM);
             log.info("Room created roomId={} hostPlayerId={}", room.getRoomId(), hostPlayerId);
             return roomMapper.toCreateRoomResponse(room, PlayerSymbol.X);
         }
     }
 
     @Override
-    public LobbyRoomsResponse getLobbyRooms() {
-        synchronized (lock) {
-            return RoomMapper.toLobbyRooms(roomRepository.findAll());
-        }
-    }
-
-    @Override
-    public LeaveRoomResponse leaveRoom(UUID roomId, LeaveRoomRequest request) {
+    public void leaveRoom(UUID roomId, LeaveRoomRequest request) {
         synchronized (lock) {
             Room room = EntityUtil.getOrThrow(roomRepository.findById(roomId), ErrorMessages.ROOM_NOT_FOUND.getMessage());
             UUID player = request.playerId();
+
             if (!player.equals(room.getHostPlayerId()) && !player.equals(room.getGuestPlayerId())) {
                 throw new RoomMembershipException(ErrorMessages.PLAYER_NOT_IN_ROOM.getMessage());
             }
+
             if (room.getRoomStatus() != RoomStatus.WAITING && room.getRoomStatus() != RoomStatus.FINISHED) {
                 throw new RoomConflictException(ErrorMessages.ROOM_CANNOT_LEAVE.getMessage());
             }
+
             room.setRoomStatus(RoomStatus.CLOSED);
             room.setRematchRequestedBy(null);
+
             roomRepository.save(room);
-            events.publishEvent(new RoomLobbyChangedEvent(RoomMapper.toLobbyRooms(roomRepository.findAll())));
-            return new LeaveRoomResponse(roomId, room.getRoomStatus());
+
+            playerRepository.findById(player)
+                    .filter(p -> roomId.equals(p.getCurrentRoomId()))
+                    .ifPresent(p -> playerRepository.updateRoom(player, null, PlayerStatus.AVAILABLE));
         }
     }
 

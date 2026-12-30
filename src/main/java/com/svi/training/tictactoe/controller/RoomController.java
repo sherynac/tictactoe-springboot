@@ -4,8 +4,6 @@ import com.svi.training.tictactoe.dto.request.room.CreateRoomRequest;
 import com.svi.training.tictactoe.dto.request.room.JoinRoomRequest;
 import com.svi.training.tictactoe.dto.request.room.RematchRequest;
 import com.svi.training.tictactoe.dto.request.room.LeaveRoomRequest;
-import com.svi.training.tictactoe.dto.response.room.LeaveRoomResponse;
-import com.svi.training.tictactoe.dto.response.room.LobbyRoomsResponse;
 import com.svi.training.tictactoe.dto.response.room.CreateRoomResponse;
 import com.svi.training.tictactoe.dto.response.room.GetScoreResponse;
 import com.svi.training.tictactoe.dto.response.room.JoinRoomResponse;
@@ -46,15 +44,12 @@ public class RoomController {
                 .body(response);
     }
 
-    @GetMapping
-    public ResponseEntity<LobbyRoomsResponse> getLobbyRooms() {
-        return ResponseEntity.ok(roomService.getLobbyRooms());
-    }
-
     @PostMapping("/{roomId}/leave")
-    public ResponseEntity<LeaveRoomResponse> leaveRoom(
+    public ResponseEntity<Void> leaveRoom(
             @PathVariable UUID roomId, @Valid @RequestBody LeaveRoomRequest request) {
-        return ResponseEntity.ok(roomService.leaveRoom(roomId, request));
+
+        return ResponseEntity.status(HttpStatus.NO_CONTENT)
+                .build();
     }
 
     @PostMapping("/{roomKey}/join")
