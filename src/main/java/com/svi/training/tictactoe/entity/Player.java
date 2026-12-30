@@ -4,6 +4,7 @@ import com.svi.training.tictactoe.enums.PlayerStatus;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.ArrayList;
 import java.util.UUID;
 import java.util.List;
 
@@ -14,5 +15,5 @@ public class Player {
     private String playerName;
     private PlayerStatus playerStatus;
     private UUID currentRoomId;
-    private List<UUID> gameIds;
+    private List<UUID> gameIds = new ArrayList<>();
 }
