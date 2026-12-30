@@ -4,6 +4,7 @@ import com.svi.training.tictactoe.dto.request.room.CreateRoomRequest;
 import com.svi.training.tictactoe.dto.request.room.JoinRoomRequest;
 import com.svi.training.tictactoe.dto.request.room.LeaveRoomRequest;
 import com.svi.training.tictactoe.dto.response.room.RoomLookupResponse;
+import com.svi.training.tictactoe.event.RoomPlayerLeftEvent;
 import com.svi.training.tictactoe.exception.RoomMembershipException;
 import com.svi.training.tictactoe.dto.response.room.CreateRoomResponse;
 import com.svi.training.tictactoe.dto.response.room.JoinRoomResponse;
@@ -29,6 +30,7 @@ import com.svi.training.tictactoe.util.EntityUtil;
 import com.svi.training.tictactoe.util.RoomKeyGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
@@ -46,11 +48,13 @@ public class RoomServiceImpl implements RoomService {
     private final RoomGameCoordinator coordinator;
     private final ScoreService scoreService;
     private final LifecycleLock lock;
+    private final ApplicationEventPublisher events;
 
     public RoomServiceImpl(RoomRepository roomRepository, PlayerRepository playerRepository,
                            RoomMapper roomMapper, GameMapper gameMapper,
                            GameService gameService, ScoreService scoreService,
-                           RoomGameCoordinator coordinator, LifecycleLock lock) {
+                           RoomGameCoordinator coordinator, LifecycleLock lock,
+                           ApplicationEventPublisher events) {
         this.roomRepository = roomRepository;
         this.playerRepository = playerRepository;
         this.gameMapper = gameMapper;
@@ -59,6 +63,7 @@ public class RoomServiceImpl implements RoomService {
         this.gameService = gameService;
         this.coordinator = coordinator;
         this.lock = lock;
+        this.events = events;
     }
 
     @Override
@@ -105,7 +110,8 @@ public class RoomServiceImpl implements RoomService {
             Room room = findRoomById(roomId);
             UUID playerId = request.playerId();
 
-            if (!playerId.equals(room.getHostPlayerId()) && !playerId.equals(room.getGuestPlayerId())) {
+            if (!playerId.equals(room.getHostPlayerId())
+                    && !playerId.equals(room.getGuestPlayerId())) {
                 throw new RoomMembershipException(ErrorMessages.PLAYER_NOT_IN_ROOM.getMessage());
             }
 
@@ -119,7 +125,13 @@ public class RoomServiceImpl implements RoomService {
 
             playerRepository.findById(playerId)
                     .filter(player -> roomId.equals(player.getCurrentRoomId()))
-                    .ifPresent(player -> playerRepository.updateRoom(playerId, null, PlayerStatus.AVAILABLE));
+                    .ifPresent(player -> playerRepository.updateRoom(
+                            playerId,
+                            null,
+                            PlayerStatus.AVAILABLE
+                    ));
+
+            events.publishEvent(new RoomPlayerLeftEvent(roomId, playerId));
         }
     }
 
