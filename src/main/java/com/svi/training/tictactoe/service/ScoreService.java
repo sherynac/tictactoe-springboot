@@ -5,4 +5,6 @@ import java.util.UUID;
 
 public interface ScoreService {
     GetScoreResponse getScore(UUID roomId);
+    void updateScore(UUID roomId);
+
 }
