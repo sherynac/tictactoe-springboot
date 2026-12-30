@@ -85,9 +85,9 @@
                                     "pm.test('Response contract', function () {",
                                     "    const json = pm.response.json();",
                                     "    ",
-                                    "    pm.expect(json.data.playerId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
-                                    "    pm.expect(json.data.playerName).to.eql(pm.collectionVariables.get('testPlayerName'));",
-                                    "    pm.collectionVariables.set('testPlayerId', json.data.playerId);",
+                                    "    pm.expect(json.playerId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                                    "    pm.expect(json.playerName).to.eql(pm.collectionVariables.get('testPlayerName'));",
+                                    "    pm.collectionVariables.set('testPlayerId', json.playerId);",
                                     "});"
                                 ]
                             }
@@ -561,6 +561,170 @@
                         }
                     },
                     "response": []
+                },
+                {
+                    "name": "Get Player Stats",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.test('Stats contract', () => {",
+                                    "    const player = pm.response.json().find(p => p.playerId === pm.collectionVariables.get('testPlayerId'));",
+                                    "    pm.expect(player).to.include({ playerName: pm.collectionVariables.get('testPlayerName'), games: 0, wins: 0 });",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/players"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get Player Games - No Games",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.test('Empty page', () => pm.expect(pm.response.json()).to.eql({ games: [], page: 1, total: 0 }));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/players/{{testPlayerId}}/games"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get Player Games - Page Past End",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.test('Empty page', () => pm.expect(pm.response.json()).to.eql({ games: [], page: 2, total: 0 }));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/players/{{testPlayerId}}/games?page=2"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get Player Games - Page Zero",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                                    "pm.test('Error contract', () => {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.message).to.eql('Page must be positive');",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/players/{{testPlayerId}}/games?page=0"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get Player Games - Page Not a Number",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                                    "pm.test('Error contract', () => {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/players/{{testPlayerId}}/games?page=abc"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get Player Games - Invalid ID",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                                    "pm.test('Error contract', () => {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/players/invalid/games"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get Player Games - Unknown Player",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                                    "pm.test('Error contract', () => {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(404);",
+                                    "    pm.expect(json.message).to.eql('Player not found');",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/players/{{$guid}}/games"
+                    },
+                    "response": []
                 }
             ]
         },
@@ -576,7 +740,8 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.collectionVariables.unset('roomHostId');",
-                                    "pm.collectionVariables.set('roomHostName', \"Isaw Master\");",
+                                    "const suffix = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '').slice(0, 6);",
+                                    "pm.collectionVariables.set('roomHostName', 'Isaw ' + suffix);",
                                     "['createdRoomId', 'createdRoomKey', 'lowerRoomKey', 'joinedGameId'].forEach(k => pm.collectionVariables.unset(k));"
                                 ]
                             }
@@ -592,9 +757,9 @@
                                     "pm.test('Response contract', function () {",
                                     "    const json = pm.response.json();",
                                     "    ",
-                                    "    pm.expect(json.data.playerId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
-                                    "    pm.expect(json.data.playerName).to.eql(pm.collectionVariables.get('roomHostName'));",
-                                    "    pm.collectionVariables.set('roomHostId', json.data.playerId);",
+                                    "    pm.expect(json.playerId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                                    "    pm.expect(json.playerName).to.eql(pm.collectionVariables.get('roomHostName'));",
+                                    "    pm.collectionVariables.set('roomHostId', json.playerId);",
                                     "});"
                                 ]
                             }
@@ -609,7 +774,7 @@
                             }
                         ],
                         "url": "{{baseUrl}}/api/v1/players",
-                        "description": "Creates player Isaw Master. Names must be unique; change the name or remove the previous test record before rerunning.",
+                        "description": "Creates a player with a unique name, so the collection can be rerun.",
                         "body": {
                             "mode": "raw",
                             "raw": "{\"playerName\":\"{{roomHostName}}\"}",
@@ -646,13 +811,13 @@
                                     "    const json = pm.response.json();",
                                     "    ",
                                     "    pm.expect(json.msg).to.eql('Room created successfully!');",
-                                    "    pm.expect(json.data.roomId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
-                                    "    pm.expect(json.data.roomKey).to.match(/^[0-9A-F]{8}$/);",
-                                    "    pm.expect(json.data.hostPlayerId).to.eql(pm.collectionVariables.get('roomHostId'));",
-                                    "    pm.expect(json.data.hostSymbol).to.eql('X');",
-                                    "    pm.collectionVariables.set('createdRoomId', json.data.roomId);",
-                                    "    pm.collectionVariables.set('createdRoomKey', json.data.roomKey);",
-                                    "    pm.collectionVariables.set('lowerRoomKey', json.data.roomKey.toLowerCase());",
+                                    "    pm.expect(json.roomId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                                    "    pm.expect(json.roomKey).to.match(/^[0-9A-F]{8}$/);",
+                                    "    pm.expect(json.hostPlayerId).to.eql(pm.collectionVariables.get('roomHostId'));",
+                                    "    pm.expect(json.hostSymbol).to.eql('X');",
+                                    "    pm.collectionVariables.set('createdRoomId', json.roomId);",
+                                    "    pm.collectionVariables.set('createdRoomKey', json.roomKey);",
+                                    "    pm.collectionVariables.set('lowerRoomKey', json.roomKey.toLowerCase());",
                                     "});"
                                 ]
                             }
@@ -1255,7 +1420,8 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.collectionVariables.unset('joinGuestId');",
-                                    "pm.collectionVariables.set('joinGuestName', \"Quick Quick\");"
+                                    "const suffix = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '').slice(0, 6);",
+                                    "pm.collectionVariables.set('joinGuestName', 'Quick ' + suffix);"
                                 ]
                             }
                         },
@@ -1270,9 +1436,9 @@
                                     "pm.test('Response contract', function () {",
                                     "    const json = pm.response.json();",
                                     "    ",
-                                    "    pm.expect(json.data.playerId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
-                                    "    pm.expect(json.data.playerName).to.eql(pm.collectionVariables.get('joinGuestName'));",
-                                    "    pm.collectionVariables.set('joinGuestId', json.data.playerId);",
+                                    "    pm.expect(json.playerId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                                    "    pm.expect(json.playerName).to.eql(pm.collectionVariables.get('joinGuestName'));",
+                                    "    pm.collectionVariables.set('joinGuestId', json.playerId);",
                                     "});"
                                 ]
                             }
@@ -1287,7 +1453,7 @@
                             }
                         ],
                         "url": "{{baseUrl}}/api/v1/players",
-                        "description": "Creates player Quick Quick. Names must be unique; change the name or remove the previous test record before rerunning.",
+                        "description": "Creates a player with a unique name, so the collection can be rerun.",
                         "body": {
                             "mode": "raw",
                             "raw": "{\"playerName\":\"{{joinGuestName}}\"}",
@@ -1325,9 +1491,9 @@
                                     "pm.test('Response contract', function () {",
                                     "    const json = pm.response.json();",
                                     "    ",
-                                    "    pm.expect(json.data.playerId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
-                                    "    pm.expect(json.data.playerName).to.eql(pm.collectionVariables.get('watchPlayerName'));",
-                                    "    pm.collectionVariables.set('watchPlayerId', json.data.playerId);",
+                                    "    pm.expect(json.playerId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                                    "    pm.expect(json.playerName).to.eql(pm.collectionVariables.get('watchPlayerName'));",
+                                    "    pm.collectionVariables.set('watchPlayerId', json.playerId);",
                                     "});"
                                 ]
                             }
@@ -1900,17 +2066,17 @@
                                     "});",
                                     "pm.test('Response contract', function () {",
                                     "    const json = pm.response.json();",
-                                    "    pm.expect(json.data.game.hostPlayerName).to.eql(pm.collectionVariables.get('roomHostName'));",
-                                    "    pm.expect(json.data.game.guestPlayerName).to.eql(pm.collectionVariables.get('joinGuestName'));",
+                                    "    pm.expect(json.game.hostPlayerName).to.eql(pm.collectionVariables.get('roomHostName'));",
+                                    "    pm.expect(json.game.guestPlayerName).to.eql(pm.collectionVariables.get('joinGuestName'));",
                                     "    ",
-                                    "    pm.expect(json.data.roomId).to.eql(pm.collectionVariables.get('createdRoomId'));",
-                                    "    pm.expect(json.data.playerSymbol).to.eql('O');",
-                                    "    pm.expect(json.data.game.status).to.eql('IN_PROGRESS');",
-                                    "    pm.expect(json.data.game.hostPlayerId).to.eql(pm.collectionVariables.get('roomHostId'));",
-                                    "    pm.expect(json.data.game.guestPlayerId).to.eql(pm.collectionVariables.get('joinGuestId'));",
-                                    "    pm.expect(json.data.game.board).to.eql(Array(9).fill(''));",
-                                    "    pm.expect(json.data.game.nextSymbol).to.eql('X');",
-                                    "    pm.collectionVariables.set('joinedGameId', json.data.game.gameId);",
+                                    "    pm.expect(json.roomId).to.eql(pm.collectionVariables.get('createdRoomId'));",
+                                    "    pm.expect(json.playerSymbol).to.eql('O');",
+                                    "    pm.expect(json.game.status).to.eql('IN_PROGRESS');",
+                                    "    pm.expect(json.game.hostPlayerId).to.eql(pm.collectionVariables.get('roomHostId'));",
+                                    "    pm.expect(json.game.guestPlayerId).to.eql(pm.collectionVariables.get('joinGuestId'));",
+                                    "    pm.expect(json.game.board).to.eql(Array(9).fill(''));",
+                                    "    pm.expect(json.game.nextSymbol).to.eql('X');",
+                                    "    pm.collectionVariables.set('joinedGameId', json.game.gameId);",
                                     "});"
                                 ]
                             }
@@ -1952,8 +2118,8 @@
                                     "pm.test('Response contract', function () {",
                                     "    const json = pm.response.json();",
                                     "    ",
-                                    "    pm.expect(json.data.playerSymbol).to.eql('O');",
-                                    "    pm.expect(json.data.game.gameId).to.eql(pm.collectionVariables.get('joinedGameId'));",
+                                    "    pm.expect(json.playerSymbol).to.eql('O');",
+                                    "    pm.expect(json.game.gameId).to.eql(pm.collectionVariables.get('joinedGameId'));",
                                     "});"
                                 ]
                             }
@@ -1995,8 +2161,8 @@
                                     "pm.test('Response contract', function () {",
                                     "    const json = pm.response.json();",
                                     "    ",
-                                    "    pm.expect(json.data.playerSymbol).to.eql('X');",
-                                    "    pm.expect(json.data.game.gameId).to.eql(pm.collectionVariables.get('joinedGameId'));",
+                                    "    pm.expect(json.playerSymbol).to.eql('X');",
+                                    "    pm.expect(json.game.gameId).to.eql(pm.collectionVariables.get('joinedGameId'));",
                                     "});"
                                 ]
                             }
@@ -2081,12 +2247,12 @@
                                     "});",
                                     "pm.test('Response contract', function () {",
                                     "    const json = pm.response.json();",
-                                    "    pm.expect(json.data.game.hostPlayerName).to.eql(pm.collectionVariables.get('roomHostName'));",
-                                    "    pm.expect(json.data.game.guestPlayerName).to.eql(pm.collectionVariables.get('joinGuestName'));",
+                                    "    pm.expect(json.game.hostPlayerName).to.eql(pm.collectionVariables.get('roomHostName'));",
+                                    "    pm.expect(json.game.guestPlayerName).to.eql(pm.collectionVariables.get('joinGuestName'));",
                                     "    ",
-                                    "    pm.expect(json.data.roomId).to.eql(pm.collectionVariables.get('createdRoomId'));",
-                                    "    pm.expect(json.data.game.gameId).to.eql(pm.collectionVariables.get('joinedGameId'));",
-                                    "    pm.expect(json.data.game.board).to.have.lengthOf(9);",
+                                    "    pm.expect(json.roomId).to.eql(pm.collectionVariables.get('createdRoomId'));",
+                                    "    pm.expect(json.game.gameId).to.eql(pm.collectionVariables.get('joinedGameId'));",
+                                    "    pm.expect(json.game.board).to.have.lengthOf(9);",
                                     "});"
                                 ]
                             }
@@ -2144,7 +2310,7 @@
                                     "pm.test('Response contract', function () {",
                                     "    const json = pm.response.json();",
                                     "    ",
-                                    "    pm.collectionVariables.set('otherRoomKey', json.data.roomKey);",
+                                    "    pm.collectionVariables.set('otherRoomKey', json.roomKey);",
                                     "});"
                                 ]
                             }
@@ -2405,7 +2571,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 201', () => pm.response.to.have.status(201));",
-                                    "pm.collectionVariables.set('moveHostId', pm.response.json().data.playerId);"
+                                    "pm.collectionVariables.set('moveHostId', pm.response.json().playerId);"
                                 ]
                             }
                         }
@@ -2450,7 +2616,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 201', () => pm.response.to.have.status(201));",
-                                    "pm.collectionVariables.set('moveGuestId', pm.response.json().data.playerId);"
+                                    "pm.collectionVariables.set('moveGuestId', pm.response.json().playerId);"
                                 ]
                             }
                         }
@@ -2485,7 +2651,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 201', () => pm.response.to.have.status(201));",
-                                    "pm.collectionVariables.set('moveRoomKey', pm.response.json().data.roomKey);"
+                                    "pm.collectionVariables.set('moveRoomKey', pm.response.json().roomKey);"
                                 ]
                             }
                         }
@@ -2520,7 +2686,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                                    "pm.collectionVariables.set('moveGameId', pm.response.json().data.game.gameId);"
+                                    "pm.collectionVariables.set('moveGameId', pm.response.json().game.gameId);"
                                 ]
                             }
                         }
@@ -2793,7 +2959,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                                    "pm.test('Game completed', () => { const g = pm.response.json().data; pm.expect(g.status).to.eql('COMPLETED'); pm.expect(g.winnerId).to.eql(pm.collectionVariables.get('moveHostId')); });"
+                                    "pm.test('Game completed', () => { const g = pm.response.json(); pm.expect(g.status).to.eql('COMPLETED'); pm.expect(g.winnerId).to.eql(pm.collectionVariables.get('moveHostId')); });"
                                 ]
                             }
                         }
@@ -2862,7 +3028,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 201', () => pm.response.to.have.status(201));",
-                                    "pm.collectionVariables.set('moveRoomKey', pm.response.json().data.roomKey);"
+                                    "pm.collectionVariables.set('moveRoomKey', pm.response.json().roomKey);"
                                 ]
                             }
                         }
@@ -2897,7 +3063,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                                    "pm.collectionVariables.set('moveGameId', pm.response.json().data.game.gameId);"
+                                    "pm.collectionVariables.set('moveGameId', pm.response.json().game.gameId);"
                                 ]
                             }
                         }
@@ -3204,7 +3370,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                                    "pm.test('Draw completed', () => { const g = pm.response.json().data; pm.expect(g.status).to.eql('COMPLETED'); pm.expect(g.winnerId == null).to.eql(true); });"
+                                    "pm.test('Draw completed', () => { const g = pm.response.json(); pm.expect(g.status).to.eql('COMPLETED'); pm.expect(g.winnerId == null).to.eql(true); });"
                                 ]
                             }
                         }
@@ -3225,7 +3391,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                                    "pm.test('Nine moves', () => pm.expect(pm.response.json().data.moves).to.have.lengthOf(9));"
+                                    "pm.test('Nine moves', () => pm.expect(pm.response.json().moves).to.have.lengthOf(9));"
                                 ]
                             }
                         }
@@ -3247,11 +3413,13 @@
                                 "exec": [
                                     "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                                     "pm.test('Paged history contract', () => {",
-                                    "    const data = pm.response.json().data;",
-                                    "    pm.expect(data.games).to.be.an('array');",
+                                    "    const data = pm.response.json();",
+                                    "    pm.expect(data).to.have.all.keys('games', 'page', 'total');",
                                     "    pm.expect(data.page).to.eql(1);",
-                                    "    pm.expect(data.size).to.eql(10);",
-                                    "    pm.expect(data.total).to.be.a('number');",
+                                    "    pm.expect(data.games).to.be.an('array').that.is.not.empty;",
+                                    "    pm.expect(data.total).to.be.at.least(data.games.length);",
+                                    "    pm.expect(data.games[0]).to.include.keys('gameId', 'hostPlayerId', 'hostPlayerName', 'guestPlayerId', 'guestPlayerName', 'status', 'createdAt');",
+                                    "    pm.expect(data.games[0]).to.not.have.property('board');",
                                     "});"
                                 ]
                             }
@@ -3287,7 +3455,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 201', () => pm.response.to.have.status(201));",
-                                    "pm.collectionVariables.set('moveLobbyRoomId', pm.response.json().data.roomId);"
+                                    "pm.collectionVariables.set('moveLobbyRoomId', pm.response.json().roomId);"
                                 ]
                             }
                         }
@@ -3308,7 +3476,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                                    "pm.test('Lobby contains room', () => pm.expect(pm.response.json().data.rooms.map(r => r.roomId)).to.include(pm.collectionVariables.get('moveLobbyRoomId')));"
+                                    "pm.test('Lobby contains room', () => pm.expect(pm.response.json().rooms.map(r => r.roomId)).to.include(pm.collectionVariables.get('moveLobbyRoomId')));"
                                 ]
                             }
                         }
@@ -3343,7 +3511,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                                    "pm.test('Room closed', () => pm.expect(pm.response.json().data.status).to.eql('CLOSED'));"
+                                    "pm.test('Room closed', () => pm.expect(pm.response.json().status).to.eql('CLOSED'));"
                                 ]
                             }
                         }
@@ -3732,7 +3900,7 @@
                                 "exec": [
                                     "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
                                     "pm.test('Guest wins by forfeit', function () {",
-                                    "    const data = pm.response.json().data;",
+                                    "    const data = pm.response.json();",
                                     "    pm.expect(data.gameId).to.eql(pm.collectionVariables.get('joinedGameId'));",
                                     "    pm.expect(data.status).to.eql('ABANDONED');",
                                     "    pm.expect(data.result).to.eql('ABANDONED');",
@@ -3808,7 +3976,7 @@
                                 "exec": [
                                     "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                                     "pm.test('Game is abandoned', () => {",
-                                    "    const game = pm.response.json().data.game;",
+                                    "    const game = pm.response.json().game;",
                                     "    pm.expect(game.status).to.eql('ABANDONED');",
                                     "    pm.expect(game.nextSymbol == null).to.eql(true);",
                                     "});"
@@ -3838,7 +4006,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                                    "pm.test('Guest has one win', () => { const s = pm.response.json().data; pm.expect(s.hostWins).to.eql(0); pm.expect(s.guestWins).to.eql(1); pm.expect(s.draws).to.eql(0); });"
+                                    "pm.test('Guest has one win', () => { const s = pm.response.json(); pm.expect(s.hostWins).to.eql(0); pm.expect(s.guestWins).to.eql(1); pm.expect(s.draws).to.eql(0); });"
                                 ]
                             }
                         }
@@ -3859,7 +4027,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                                    "pm.test('Waiting for guest', () => { const d = pm.response.json().data; pm.expect(d.started).to.eql(false); pm.expect(d.requestedBy).to.eql(pm.collectionVariables.get('roomHostId')); });"
+                                    "pm.test('Waiting for guest', () => { const d = pm.response.json(); pm.expect(d.started).to.eql(false); pm.expect(d.requestedBy).to.eql(pm.collectionVariables.get('roomHostId')); });"
                                 ]
                             }
                         }
@@ -3928,7 +4096,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 201', () => pm.response.to.have.status(201));",
-                                    "pm.test('New game started', () => { const d = pm.response.json().data; pm.expect(d.started).to.eql(true); pm.expect(d.game.gameId).not.to.eql(pm.collectionVariables.get('joinedGameId')); pm.collectionVariables.set('rematchGameId', d.game.gameId); });"
+                                    "pm.test('New game started', () => { const d = pm.response.json(); pm.expect(d.started).to.eql(true); pm.expect(d.game.gameId).not.to.eql(pm.collectionVariables.get('joinedGameId')); pm.collectionVariables.set('rematchGameId', d.game.gameId); });"
                                 ]
                             }
                         }
@@ -3997,7 +4165,7 @@
                                 "type": "text/javascript",
                                 "exec": [
                                     "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                                    "pm.test('Active game does not affect score', () => pm.expect(pm.response.json().data.guestWins).to.eql(1));"
+                                    "pm.test('Active game does not affect score', () => pm.expect(pm.response.json().guestWins).to.eql(1));"
                                 ]
                             }
                         }
