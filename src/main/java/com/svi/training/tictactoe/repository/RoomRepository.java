@@ -7,5 +7,7 @@ import java.util.UUID;
 public interface RoomRepository {
     void save(Room room);
     Optional<Room> findActiveByPlayerId(UUID playerId);
+    Optional<Room> findById(UUID roomId);
+    Optional<Room> findByRoomKey(String roomKey);
     boolean existsByRoomKey(String roomKey);
 }

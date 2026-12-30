@@ -1,10 +1,12 @@
 package com.svi.training.tictactoe.entity;
 
+import com.svi.training.tictactoe.enums.RoomStatus;
 import lombok.Getter;
 import lombok.Setter;
-import com.svi.training.tictactoe.enums.PlayerSymbol;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -12,11 +14,17 @@ import java.util.UUID;
 public class Room {
     private UUID roomId;
     private String roomKey;
-    private UUID currentGameId;
-    private String roomStatus;
+    private RoomStatus roomStatus;
     private UUID hostPlayerId;
     private UUID guestPlayerId;
-    private int playerCount;
     private Instant createdAt;
-    private Instant updatedAt;
+    private List<UUID> gameIds = new ArrayList<>();
+
+    public UUID getCurrentGameId() {
+        return gameIds.isEmpty() ? null : gameIds.get(gameIds.size() - 1);
+    }
+
+    public void addGameId(UUID gameId) {
+        gameIds.add(gameId);
+    }
 }

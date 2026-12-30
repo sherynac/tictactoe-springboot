@@ -1,9 +1,9 @@
 package com.svi.training.tictactoe.entity;
 
 import com.svi.training.tictactoe.enums.GameStatus;
+import com.svi.training.tictactoe.enums.PlayerSymbol;
 import lombok.Getter;
 import lombok.Setter;
-import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
@@ -15,5 +15,7 @@ public class Game {
     private UUID hostPlayerId;
     private UUID guestPlayerId;
     private GameStatus gameStatus;
+    private String board;
+    private PlayerSymbol nextSymbol;
 
 }

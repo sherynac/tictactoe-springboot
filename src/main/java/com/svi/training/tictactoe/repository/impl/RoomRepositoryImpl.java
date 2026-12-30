@@ -4,22 +4,31 @@ import com.svi.training.tictactoe.config.RecordsConfig;
 import com.svi.training.tictactoe.entity.Room;
 import com.svi.training.tictactoe.enums.RoomStatus;
 import com.svi.training.tictactoe.repository.RoomRepository;
-import com.svi.training.tictactoe.util.FileUtils;
-import com.svi.training.tictactoe.util.CsvUtils;
+import com.svi.training.tictactoe.util.FileUtil;
 import org.springframework.stereotype.Repository;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Room file {@code <roomId>.txt}: one CSV line per game started in the room, columns
+ * {@code roomKey,status,hostId,opponentId,gameId,dateCreated}. Room fields repeat on every
+ * line; {@code -} means no opponent/game yet (a waiting room has a single line with gameId
+ * {@code -}). The room id is the file name, so it is not stored again inside.
+ */
 @Repository
 public class RoomRepositoryImpl implements RoomRepository {
-    private static final Set<String> ACTIVE_STATUSES = Set.of(
-            RoomStatus.WAITING.name(), RoomStatus.READY.name(), RoomStatus.IN_GAME.name()
+    private static final Set<RoomStatus> ACTIVE_STATUSES = Set.of(
+            RoomStatus.WAITING, RoomStatus.READY, RoomStatus.IN_GAME
     );
+    private static final int FIELD_COUNT = 6;
 
     private final Path roomsPath;
 
@@ -29,18 +38,18 @@ public class RoomRepositoryImpl implements RoomRepository {
 
     @Override
     public void save(Room room) {
-        Path file = roomsPath.resolve(room.getRoomId() + "_info.txt");
-        FileUtils.writeText(file, CsvUtils.formatRecord(List.of(
-                room.getRoomId().toString(),
-                room.getRoomKey(),
-                room.getRoomStatus(),
-                room.getHostPlayerId().toString(),
-                room.getGuestPlayerId() != null ? room.getGuestPlayerId().toString() : "-",
-                room.getCurrentGameId() != null ? room.getCurrentGameId().toString() : "-",
-                Integer.toString(room.getPlayerCount()),
-                room.getCreatedAt().toString(),
-                room.getUpdatedAt().toString()
-        )));
+        List<UUID> gameIds = room.getGameIds().isEmpty() ? Collections.singletonList(null) : room.getGameIds();
+        List<String> lines = gameIds.stream()
+                .map(gameId -> FileUtil.formatRecord(List.of(
+                        room.getRoomKey(),
+                        room.getRoomStatus().name(),
+                        room.getHostPlayerId().toString(),
+                        FileUtil.formatOptionalUuid(room.getGuestPlayerId()),
+                        FileUtil.formatOptionalUuid(gameId),
+                        room.getCreatedAt().toString()
+                )))
+                .toList();
+        FileUtil.writeLines(fileOf(room.getRoomId()), lines);
     }
 
     @Override
@@ -52,35 +61,64 @@ public class RoomRepositoryImpl implements RoomRepository {
     }
 
     @Override
+    public Optional<Room> findById(UUID roomId) {
+        Path file = fileOf(roomId);
+        return Files.exists(file) ? Optional.of(readRoom(file)) : Optional.empty();
+    }
+
+    @Override
+    public Optional<Room> findByRoomKey(String roomKey) {
+        return findAll().stream().filter(room -> room.getRoomKey().equals(roomKey)).findFirst();
+    }
+
+    @Override
     public boolean existsByRoomKey(String roomKey) {
         return findAll().stream().anyMatch(room -> roomKey.equals(room.getRoomKey()));
     }
 
+    private Path fileOf(UUID roomId) {
+        return roomsPath.resolve(roomId + ".txt");
+    }
+
     private List<Room> findAll() {
-        return FileUtils.listFiles(roomsPath, "*_info.txt").stream()
-                .map(this::readRoomInfo)
+        return FileUtil.listFiles(roomsPath, "*.txt").stream()
+                .map(this::readRoom)
                 .toList();
     }
 
-    private Room readRoomInfo(Path file) {
-        List<String> values = CsvUtils.parseRecord(FileUtils.readText(file));
-        if (values.size() != 9) {
-            throw new IllegalStateException("Invalid room info file: " + file);
+    private Room readRoom(Path file) {
+        List<String> lines = FileUtil.readLines(file);
+        if (lines.isEmpty()) {
+            throw new IllegalStateException("Invalid room file: " + file);
         }
         Room room = new Room();
-        room.setRoomId(UUID.fromString(values.get(0)));
-        room.setRoomKey(values.get(1));
-        room.setRoomStatus(RoomStatus.valueOf(values.get(2)).name());
-        room.setHostPlayerId(UUID.fromString(values.get(3)));
-        room.setGuestPlayerId(parseOptionalId(values.get(4)));
-        room.setCurrentGameId(parseOptionalId(values.get(5)));
-        room.setPlayerCount(Integer.parseInt(values.get(6)));
-        room.setCreatedAt(Instant.parse(values.get(7)));
-        room.setUpdatedAt(Instant.parse(values.get(8)));
+        room.setRoomId(roomIdOf(file));
+        List<UUID> gameIds = new ArrayList<>();
+        boolean firstLine = true;
+        for (String line : lines) {
+            List<String> values = FileUtil.parseRecord(line);
+            if (values.size() != FIELD_COUNT) {
+                throw new IllegalStateException("Invalid room file: " + file);
+            }
+            if (firstLine) {
+                room.setRoomKey(values.get(0));
+                room.setRoomStatus(RoomStatus.valueOf(values.get(1)));
+                room.setHostPlayerId(UUID.fromString(values.get(2)));
+                room.setGuestPlayerId(FileUtil.parseOptionalUuid(values.get(3)));
+                room.setCreatedAt(Instant.parse(values.get(5)));
+                firstLine = false;
+            }
+            UUID gameId = FileUtil.parseOptionalUuid(values.get(4));
+            if (gameId != null) {
+                gameIds.add(gameId);
+            }
+        }
+        room.setGameIds(gameIds);
         return room;
     }
 
-    private UUID parseOptionalId(String value) {
-        return "-".equals(value) ? null : UUID.fromString(value);
+    private UUID roomIdOf(Path file) {
+        String name = file.getFileName().toString();
+        return UUID.fromString(name.substring(0, name.length() - ".txt".length()));
     }
 }
