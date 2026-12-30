@@ -159,7 +159,9 @@ public class RoomServiceImpl implements RoomService {
 
             room.setGuestPlayerId(playerId);
             Game game = coordinator.startJoinedGame(room);
+
             log.info("Player joined room roomId={} guestPlayerId={} gameId={}", room.getRoomId(), playerId, game.getGameId());
+
             return roomMapper.toJoinRoomResponse(room, gameMapper.toGameInfoResponse(game), PlayerSymbol.O);
         }
     }
@@ -167,17 +169,16 @@ public class RoomServiceImpl implements RoomService {
     @Override
     public WatchRoomResponse watchRoom(UUID roomId) {
         synchronized (lock) {
-            return readWatchRoom(roomId);
-        }
-    }
+            Room room = findRoomById(roomId);
 
-    private WatchRoomResponse readWatchRoom(UUID roomId) {
-        Room room = findRoomById(roomId);
-        if (room.getRoomStatus() != RoomStatus.IN_GAME && room.getRoomStatus() != RoomStatus.FINISHED) {
-            throw new RoomConflictException(ErrorMessages.ROOM_NOT_IN_GAME.getMessage());
+            if (room.getRoomStatus() != RoomStatus.IN_GAME && room.getRoomStatus() != RoomStatus.FINISHED) {
+                throw new RoomConflictException(ErrorMessages.ROOM_NOT_IN_GAME.getMessage());
+            }
+
+            Game game = gameService.getGame(room.getCurrentGameId());
+
+            return roomMapper.toWatchRoomResponse(room, gameMapper.toGameInfoResponse(game));
         }
-        return roomMapper.toWatchRoomResponse(room,
-                gameMapper.toGameInfoResponse(gameService.getGame(room.getCurrentGameId())));
     }
 
     private Room findRoomById(UUID roomId) {

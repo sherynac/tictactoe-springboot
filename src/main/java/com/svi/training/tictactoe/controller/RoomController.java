@@ -57,23 +57,28 @@ public class RoomController {
     public ResponseEntity<Void> leaveRoom(@PathVariable UUID roomId,
                                           @Valid @RequestBody LeaveRoomRequest request) {
         roomService.leaveRoom(roomId, request);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.status(HttpStatus.NO_CONTENT)
+                .build();
     }
 
     @PostMapping("/{roomId}/join")
     public ResponseEntity<JoinRoomResponse> joinRoom(@PathVariable UUID roomId,
                                                      @Valid @RequestBody JoinRoomRequest request) {
-        return ResponseEntity.ok(roomService.joinRoom(roomId, request));
+        JoinRoomResponse response = roomService.joinRoom(roomId, request);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(response);
     }
 
     @GetMapping("/{roomId}")
     public ResponseEntity<WatchRoomResponse> watchRoom(@PathVariable UUID roomId) {
-        return ResponseEntity.ok(roomService.watchRoom(roomId));
+        WatchRoomResponse response = roomService.watchRoom(roomId);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(response);
     }
 
     @PostMapping("/{roomId}/rematch")
-    public ResponseEntity<RematchResponse> rematch(
-            @PathVariable UUID roomId, @Valid @RequestBody RematchRequest request) {
+    public ResponseEntity<RematchResponse> rematch(@PathVariable UUID roomId,
+                                                   @Valid @RequestBody RematchRequest request) {
         RematchResponse response = coordinator.rematch(roomId, request);
         return ResponseEntity.status(response.started() ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(response);
@@ -81,6 +86,8 @@ public class RoomController {
 
     @GetMapping("/{roomId}/score")
     public ResponseEntity<GetScoreResponse> getScore(@PathVariable UUID roomId) {
-        return ResponseEntity.ok(scoreService.getScore(roomId));
+        GetScoreResponse response = scoreService.getScore(roomId);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(response);
     }
 }
