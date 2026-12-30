@@ -21,7 +21,7 @@ public class PlayerServiceImpl implements PlayerService {
     }
 
     @Override
-    public CreatePlayerResponse createPlayer(CreatePlayerRequest request) {
+    public synchronized CreatePlayerResponse createPlayer(CreatePlayerRequest request) {
         String playerName = request.playerName().trim();
         if (playerRepository.existsByName(playerName)) {
             throw new DuplicateNameException("Player name already exists: " + playerName);

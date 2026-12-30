@@ -13,22 +13,20 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
-/**
- * Room file {@code <roomId>.txt}: one CSV line per game started in the room, columns
- * {@code roomKey,status,hostId,opponentId,gameId,dateCreated}. Room fields repeat on every
- * line; {@code -} means no opponent/game yet (a waiting room has a single line with gameId
- * {@code -}). The room id is the file name, so it is not stored again inside.
- */
 @Repository
 public class RoomRepositoryImpl implements RoomRepository {
     private static final Set<RoomStatus> ACTIVE_STATUSES = Set.of(
             RoomStatus.WAITING, RoomStatus.READY, RoomStatus.IN_GAME
     );
     private static final int FIELD_COUNT = 6;
+    private static final String FILE_EXTENSION = ".txt";
 
     private final Path roomsPath;
 
@@ -38,7 +36,9 @@ public class RoomRepositoryImpl implements RoomRepository {
 
     @Override
     public void save(Room room) {
-        List<UUID> gameIds = room.getGameIds().isEmpty() ? Collections.singletonList(null) : room.getGameIds();
+        List<UUID> gameIds = room.getGameIds().isEmpty()
+                ? Collections.singletonList(null)
+                : room.getGameIds();
         List<String> lines = gameIds.stream()
                 .map(gameId -> FileUtil.formatRecord(List.of(
                         room.getRoomKey(),
@@ -54,10 +54,9 @@ public class RoomRepositoryImpl implements RoomRepository {
 
     @Override
     public Optional<Room> findActiveByPlayerId(UUID playerId) {
-        return findAll().stream()
-                .filter(room -> ACTIVE_STATUSES.contains(room.getRoomStatus()))
-                .filter(room -> playerId.equals(room.getHostPlayerId()) || playerId.equals(room.getGuestPlayerId()))
-                .findFirst();
+        return findFirst(room -> ACTIVE_STATUSES.contains(room.getRoomStatus())
+                && (playerId.equals(room.getHostPlayerId())
+                || playerId.equals(room.getGuestPlayerId())));
     }
 
     @Override
@@ -68,57 +67,62 @@ public class RoomRepositoryImpl implements RoomRepository {
 
     @Override
     public Optional<Room> findByRoomKey(String roomKey) {
-        return findAll().stream().filter(room -> room.getRoomKey().equals(roomKey)).findFirst();
+        return findFirst(room -> room.getRoomKey().equals(roomKey));
+    }
+
+    @Override
+    public Optional<Room> findByGameId(UUID gameId) {
+        return findFirst(room -> room.getGameIds().contains(gameId));
     }
 
     @Override
     public boolean existsByRoomKey(String roomKey) {
-        return findAll().stream().anyMatch(room -> roomKey.equals(room.getRoomKey()));
+        return findByRoomKey(roomKey).isPresent();
     }
 
-    private Path fileOf(UUID roomId) {
-        return roomsPath.resolve(roomId + ".txt");
+    private Optional<Room> findFirst(Predicate<Room> condition) {
+        return findAll().stream().filter(condition).findFirst();
     }
 
     private List<Room> findAll() {
-        return FileUtil.listFiles(roomsPath, "*.txt").stream()
+        return FileUtil.listFiles(roomsPath, "*" + FILE_EXTENSION).stream()
                 .map(this::readRoom)
                 .toList();
     }
 
     private Room readRoom(Path file) {
-        List<String> lines = FileUtil.readLines(file);
-        if (lines.isEmpty()) {
+        List<List<String>> records = FileUtil.readLines(file).stream()
+                .map(FileUtil::parseRecord)
+                .toList();
+
+        if (records.isEmpty()
+                || records.stream().anyMatch(values -> values.size() != FIELD_COUNT)) {
             throw new IllegalStateException("Invalid room file: " + file);
         }
+
+        List<String> first = records.getFirst();
+
         Room room = new Room();
         room.setRoomId(roomIdOf(file));
-        List<UUID> gameIds = new ArrayList<>();
-        boolean firstLine = true;
-        for (String line : lines) {
-            List<String> values = FileUtil.parseRecord(line);
-            if (values.size() != FIELD_COUNT) {
-                throw new IllegalStateException("Invalid room file: " + file);
-            }
-            if (firstLine) {
-                room.setRoomKey(values.get(0));
-                room.setRoomStatus(RoomStatus.valueOf(values.get(1)));
-                room.setHostPlayerId(UUID.fromString(values.get(2)));
-                room.setGuestPlayerId(FileUtil.parseOptionalUuid(values.get(3)));
-                room.setCreatedAt(Instant.parse(values.get(5)));
-                firstLine = false;
-            }
-            UUID gameId = FileUtil.parseOptionalUuid(values.get(4));
-            if (gameId != null) {
-                gameIds.add(gameId);
-            }
-        }
-        room.setGameIds(gameIds);
+        room.setRoomKey(first.get(0));
+        room.setRoomStatus(RoomStatus.valueOf(first.get(1)));
+        room.setHostPlayerId(UUID.fromString(first.get(2)));
+        room.setGuestPlayerId(FileUtil.parseOptionalUuid(first.get(3)));
+        room.setCreatedAt(Instant.parse(first.get(5)));
+        room.setGameIds(records.stream()
+                .map(values -> FileUtil.parseOptionalUuid(values.get(4)))
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(ArrayList::new)));
+
         return room;
+    }
+
+    private Path fileOf(UUID roomId) {
+        return roomsPath.resolve(roomId + FILE_EXTENSION);
     }
 
     private UUID roomIdOf(Path file) {
         String name = file.getFileName().toString();
-        return UUID.fromString(name.substring(0, name.length() - ".txt".length()));
+        return UUID.fromString(name.substring(0, name.length() - FILE_EXTENSION.length()));
     }
 }

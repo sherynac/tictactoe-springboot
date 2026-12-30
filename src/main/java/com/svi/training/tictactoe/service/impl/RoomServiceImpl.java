@@ -76,11 +76,9 @@ public class RoomServiceImpl implements RoomService {
     public synchronized JoinRoomResponse joinRoom(String roomKey, JoinRoomRequest request) {
         Room room = findRoomByKey(roomKey);
         UUID playerId = request.playerId();
-        EntityUtil.getOrThrow(playerRepository.findById(playerId),
-                ErrorMessages.PLAYER_NOT_FOUND.getMessage());
+        EntityUtil.getOrThrow(playerRepository.findById(playerId), ErrorMessages.PLAYER_NOT_FOUND.getMessage());
 
         if (room.getRoomStatus() == RoomStatus.IN_GAME) {
-            // Rejoining the running game returns the existing game and the player's symbol.
             if (playerId.equals(room.getHostPlayerId())) {
                 return rejoinResponse(room, PlayerSymbol.X);
             }
@@ -89,15 +87,19 @@ public class RoomServiceImpl implements RoomService {
             }
             throw new RoomConflictException(ErrorMessages.ROOM_IN_GAME.getMessage());
         }
+
         if (room.getRoomStatus() != RoomStatus.WAITING) {
             throw new RoomConflictException(ErrorMessages.ROOM_NOT_JOINABLE.getMessage());
         }
+
         if (playerId.equals(room.getHostPlayerId())) {
             throw new RoomConflictException(ErrorMessages.ALREADY_IN_ROOM.getMessage());
         }
+
         if (room.getGuestPlayerId() != null) {
             throw new RoomFullException(ErrorMessages.ROOM_FULL.getMessage());
         }
+
         Optional<Room> activeRoom = roomRepository.findActiveByPlayerId(playerId);
         if (activeRoom.isPresent() && !activeRoom.get().getRoomId().equals(room.getRoomId())) {
             throw new RoomConflictException(ErrorMessages.PLAYER_HAS_ACTIVE_ROOM.getMessage());
@@ -123,7 +125,6 @@ public class RoomServiceImpl implements RoomService {
                 gameMapper.toGameInfoResponse(gameService.getGame(room.getCurrentGameId())));
     }
 
-    // Guests/spectators only know the code the host shows them, never the internal roomId.
     private Room findRoomByKey(String roomKey) {
         return EntityUtil.getOrThrow(
                 roomRepository.findByRoomKey(RoomKeyGenerator.normalize(roomKey)),

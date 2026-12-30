@@ -48,6 +48,19 @@ public final class FileUtil {
         }
     }
 
+    public static void appendLine(Path file, String line) {
+        try {
+            Path parent = file.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            Files.writeString(file, line + "\n", StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not write " + file, e);
+        }
+    }
+
     public static String readText(Path file) {
         try {
             return Files.readString(file, StandardCharsets.UTF_8);

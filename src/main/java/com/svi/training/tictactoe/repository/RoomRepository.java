@@ -9,5 +9,6 @@ public interface RoomRepository {
     Optional<Room> findActiveByPlayerId(UUID playerId);
     Optional<Room> findById(UUID roomId);
     Optional<Room> findByRoomKey(String roomKey);
+    Optional<Room> findByGameId(UUID gameId);
     boolean existsByRoomKey(String roomKey);
 }
