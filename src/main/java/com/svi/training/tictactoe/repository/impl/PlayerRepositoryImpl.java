@@ -4,8 +4,7 @@ import com.svi.training.tictactoe.config.RecordsConfig;
 import com.svi.training.tictactoe.entity.Player;
 import com.svi.training.tictactoe.enums.PlayerStatus;
 import com.svi.training.tictactoe.repository.PlayerRepository;
-import com.svi.training.tictactoe.util.FileUtils;
-import com.svi.training.tictactoe.util.CsvUtils;
+import com.svi.training.tictactoe.util.FileUtil;
 import org.springframework.stereotype.Repository;
 
 import java.nio.file.Path;
@@ -29,7 +28,7 @@ public class PlayerRepositoryImpl implements PlayerRepository {
                 player.getPlayerName(),
                 player.getPlayerStatus().name()
         );
-        FileUtils.writeText(file, CsvUtils.formatRecord(values));
+        FileUtil.writeText(file, FileUtil.formatRecord(values));
     }
 
     @Override
@@ -40,7 +39,7 @@ public class PlayerRepositoryImpl implements PlayerRepository {
 
     @Override
     public boolean existsByName(String name) {
-        for (Path path : FileUtils.listFiles(playersPath, "*_info.txt")) {
+        for (Path path : FileUtil.listFiles(playersPath, "*_info.txt")) {
             if (readPlayerInfo(path).getPlayerName().equalsIgnoreCase(name)) {
                 return true;
             }
@@ -49,7 +48,7 @@ public class PlayerRepositoryImpl implements PlayerRepository {
     }
 
     private Player readPlayerInfo(Path path) {
-        List<String> values = CsvUtils.parseRecord(FileUtils.readText(path));
+        List<String> values = FileUtil.parseRecord(FileUtil.readText(path));
         if (values.size() != 3) {
             throw new IllegalStateException("Invalid player info file: " + path);
         }
