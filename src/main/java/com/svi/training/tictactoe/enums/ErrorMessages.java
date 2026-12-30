@@ -30,7 +30,7 @@ public enum ErrorMessages {
     METHOD_NOT_ALLOWED("Method not allowed"),
     ENDPOINT_NOT_FOUND("Endpoint not found"),
     UNEXPECTED_ERROR("Unexpected error"),
-    INVALID_PAGINATION("Page must be positive and size must be between 1 and 100"),
+    INVALID_PAGINATION("Page must be positive"),
 
     INVALID_PARAMETER("Invalid value '%s' for parameter '%s'");
 
