@@ -12,6 +12,7 @@ import com.svi.training.tictactoe.dto.response.room.WatchRoomResponse;
 import com.svi.training.tictactoe.service.RoomService;
 import com.svi.training.tictactoe.service.RoomGameCoordinator;
 import com.svi.training.tictactoe.service.ScoreService;
+import com.svi.training.tictactoe.dto.response.room.RoomLookupResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -44,24 +46,29 @@ public class RoomController {
                 .body(response);
     }
 
+    @GetMapping(params = "key")
+    public ResponseEntity<RoomLookupResponse> findRoom(@RequestParam String roomKey) {
+        RoomLookupResponse response = roomService.findRoom(roomKey);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(response);
+    }
+
     @PostMapping("/{roomId}/leave")
-    public ResponseEntity<Void> leaveRoom(
-            @PathVariable UUID roomId, @Valid @RequestBody LeaveRoomRequest request) {
-
-        return ResponseEntity.status(HttpStatus.NO_CONTENT)
-                .build();
+    public ResponseEntity<Void> leaveRoom(@PathVariable UUID roomId,
+                                          @Valid @RequestBody LeaveRoomRequest request) {
+        roomService.leaveRoom(roomId, request);
+        return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/{roomKey}/join")
-    public ResponseEntity<JoinRoomResponse> joinRoom(@PathVariable String roomKey,
-                                                                  @Valid @RequestBody JoinRoomRequest request) {
-        JoinRoomResponse response = roomService.joinRoom(roomKey, request);
-        return ResponseEntity.ok(response);
+    @PostMapping("/{roomId}/join")
+    public ResponseEntity<JoinRoomResponse> joinRoom(@PathVariable UUID roomId,
+                                                     @Valid @RequestBody JoinRoomRequest request) {
+        return ResponseEntity.ok(roomService.joinRoom(roomId, request));
     }
 
-    @GetMapping("/{roomKey}")
-    public ResponseEntity<WatchRoomResponse> watchRoom(@PathVariable String roomKey) {
-        return ResponseEntity.ok(roomService.watchRoom(roomKey));
+    @GetMapping("/{roomId}")
+    public ResponseEntity<WatchRoomResponse> watchRoom(@PathVariable UUID roomId) {
+        return ResponseEntity.ok(roomService.watchRoom(roomId));
     }
 
     @PostMapping("/{roomId}/rematch")
