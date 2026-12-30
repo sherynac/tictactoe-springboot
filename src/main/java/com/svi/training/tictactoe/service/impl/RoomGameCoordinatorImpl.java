@@ -19,13 +19,14 @@ import com.svi.training.tictactoe.exception.GameConflictException;
 import com.svi.training.tictactoe.exception.RoomMembershipException;
 import com.svi.training.tictactoe.exception.RoomConflictException;
 import com.svi.training.tictactoe.mapper.GameMapper;
-import com.svi.training.tictactoe.mapper.RoomMapper;
 import com.svi.training.tictactoe.repository.RoomRepository;
+import com.svi.training.tictactoe.repository.PlayerRepository;
+import com.svi.training.tictactoe.enums.PlayerStatus;
 import com.svi.training.tictactoe.service.RoomGameCoordinator;
 import com.svi.training.tictactoe.service.GameService;
 import com.svi.training.tictactoe.service.LifecycleLock;
+import com.svi.training.tictactoe.service.ScoreService;
 import com.svi.training.tictactoe.event.GameMoveRejectedEvent;
-import com.svi.training.tictactoe.event.RoomLobbyChangedEvent;
 import com.svi.training.tictactoe.util.EntityUtil;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -34,21 +35,28 @@ import java.util.UUID;
 
 @Service
 public class RoomGameCoordinatorImpl implements RoomGameCoordinator {
-    private final RoomRepository rooms;
-    private final GameService games;
-    private final GameMapper mapper;
+    private final RoomRepository roomRepository;
+    private final PlayerRepository playerRepository;
+    private final ScoreService scoreService;
+    private final GameService gameService;
+    private final GameMapper gameMapper;
     private final ApplicationEventPublisher events;
     private final LifecycleLock lock;
 
-    public RoomGameCoordinatorImpl(RoomRepository rooms, GameService games, GameMapper mapper,
-                               ApplicationEventPublisher events, LifecycleLock lock) {
-        this.rooms = rooms;
-        this.games = games;
-        this.mapper = mapper;
+    public RoomGameCoordinatorImpl(RoomRepository roomRepository, PlayerRepository playerRepository,
+                                   GameService gameService, ScoreService scoreService,
+                                   GameMapper gameMapper, ApplicationEventPublisher events,
+                                   LifecycleLock lock) {
+        this.roomRepository = roomRepository;
+        this.playerRepository = playerRepository;
+        this.gameService = gameService;
+        this.scoreService = scoreService;
+        this.gameMapper = gameMapper;
         this.events = events;
         this.lock = lock;
     }
 
+    @Override
     public Game startJoinedGame(Room room) {
         synchronized (lock) {
             if (room.getRoomStatus() != RoomStatus.WAITING || room.getGuestPlayerId() == null) {
@@ -62,16 +70,19 @@ public class RoomGameCoordinatorImpl implements RoomGameCoordinator {
     public GameInfoResponse saveMove(UUID gameId, SaveMoveRequest request) {
         synchronized (lock) {
             Room room;
+
             try {
                 room = currentRoom(gameId);
             } catch (GameConflictException ex) {
-                Game game = games.getGame(gameId);
+                Game game = gameService.getGame(gameId);
                 events.publishEvent(new GameMoveRejectedEvent(game.getRoomId(), request.playerId(), ex.getMessage()));
                 throw ex;
             }
-            Game game = games.saveMove(gameId, request);
+
+            Game game = gameService.saveMove(gameId, request);
             updateAfterMove(room, game);
-            return mapper.toGameInfoResponse(game);
+
+            return gameMapper.toGameInfoResponse(game);
         }
     }
 
@@ -79,76 +90,96 @@ public class RoomGameCoordinatorImpl implements RoomGameCoordinator {
     public EndGameResponse endGame(UUID gameId, EndGameRequest request) {
         synchronized (lock) {
             Room room = currentRoom(gameId);
-            Game game = games.endGame(gameId, request);
+
+            Game game = gameService.endGame(gameId, request);
             updateAfterMove(room, game);
-            return mapper.toEndGameResponse(game);
+
+            return gameMapper.toEndGameResponse(game);
         }
     }
 
     @Override
     public RematchResponse rematch(UUID roomId, RematchRequest request) {
         synchronized (lock) {
-            Room room = EntityUtil.getOrThrow(rooms.findById(roomId), ErrorMessages.ROOM_NOT_FOUND.getMessage());
+            Room room = EntityUtil.getOrThrow(roomRepository.findById(roomId), ErrorMessages.ROOM_NOT_FOUND.getMessage());
             UUID player = request.playerId();
+
             if (!player.equals(room.getHostPlayerId()) && !player.equals(room.getGuestPlayerId())) {
                 throw new RoomMembershipException(ErrorMessages.PLAYER_NOT_IN_ROOM.getMessage());
             }
+
             if (room.getRoomStatus() != RoomStatus.FINISHED || room.getCurrentGameId() == null
                     || !room.getCurrentGameId().equals(request.gameId())) {
                 throw new RoomConflictException(ErrorMessages.REMATCH_REQUIRES_FINISHED.getMessage());
             }
-            Game previous = games.getGame(room.getCurrentGameId());
+
+            Game previous = gameService.getGame(room.getCurrentGameId());
+
             if (previous.getGameStatus() == GameStatus.IN_PROGRESS || room.getGuestPlayerId() == null) {
                 throw new RoomConflictException(ErrorMessages.REMATCH_REQUIRES_PLAYERS.getMessage());
             }
+
             ensureAvailable(room.getHostPlayerId(), roomId);
             ensureAvailable(room.getGuestPlayerId(), roomId);
+
             if (room.getRematchRequestedBy() == null) {
                 room.setRematchRequestedBy(player);
-                rooms.save(room);
+                roomRepository.save(room);
                 events.publishEvent(new RematchRequestedEvent(roomId, new RematchNotification(request.gameId(), player)));
+            }
+
+            if (player.equals(room.getRematchRequestedBy())) {
                 return new RematchResponse(false, player, null);
             }
-            if (room.getRematchRequestedBy().equals(player)) {
-                return new RematchResponse(false, player, null);
-            }
+
             Game game = startNextGame(room);
-            return new RematchResponse(true, null, mapper.toGameInfoResponse(game));
+            return new RematchResponse(true, null, gameMapper.toGameInfoResponse(game));
         }
     }
 
     private void ensureAvailable(UUID playerId, UUID roomId) {
-        if (rooms.findActiveByPlayerId(playerId).filter(room -> !room.getRoomId().equals(roomId)).isPresent()) {
+        if (roomRepository.findActiveByPlayerId(playerId).filter(room -> !room.getRoomId().equals(roomId)).isPresent()) {
             throw new RoomConflictException(ErrorMessages.PLAYER_HAS_ACTIVE_ROOM.getMessage());
         }
     }
 
     private Game startNextGame(Room room) {
-        Game game = games.startGame(room.getRoomId(), room.getHostPlayerId(), room.getGuestPlayerId());
-        room.addGameId(game.getGameId());
+        Game game = gameService.startGame(room.getRoomId(), room.getHostPlayerId(), room.getGuestPlayerId());
+        room.setCurrentGameId(game.getGameId());
         room.setRematchRequestedBy(null);
         room.setRoomStatus(RoomStatus.IN_GAME);
-        rooms.save(room);
-        events.publishEvent(new RoomGameStartedEvent(room.getRoomId(), mapper.toGameInfoResponse(game)));
-        events.publishEvent(new RoomLobbyChangedEvent(RoomMapper.toLobbyRooms(rooms.findAll())));
+
+        roomRepository.save(room);
+        updatePlayers(room, room.getRoomId(), PlayerStatus.IN_GAME);
+
+        events.publishEvent(new RoomGameStartedEvent(room.getRoomId(), gameMapper.toGameInfoResponse(game)));
         return game;
     }
 
     private Room currentRoom(UUID gameId) {
-        Game game = games.getGame(gameId);
-        Room room = EntityUtil.getOrThrow(rooms.findById(game.getRoomId()), ErrorMessages.ROOM_NOT_FOUND.getMessage());
+        Game game = gameService.getGame(gameId);
+        Room room = EntityUtil.getOrThrow(roomRepository.findById(game.getRoomId()), ErrorMessages.ROOM_NOT_FOUND.getMessage());
+
         if (!gameId.equals(room.getCurrentGameId()) || room.getRoomStatus() != RoomStatus.IN_GAME) {
             throw new GameConflictException(ErrorMessages.GAME_ALREADY_ENDED.getMessage());
         }
+
         return room;
     }
 
     private void updateAfterMove(Room room, Game game) {
         if (game.getGameStatus() != GameStatus.IN_PROGRESS) {
             room.setRoomStatus(RoomStatus.FINISHED);
-            rooms.save(room);
-            events.publishEvent(new RoomLobbyChangedEvent(RoomMapper.toLobbyRooms(rooms.findAll())));
+            roomRepository.save(room);
+            scoreService.updateScore(room.getRoomId());
+            updatePlayers(room, null, PlayerStatus.AVAILABLE);
         }
-        events.publishEvent(new GameChangedEvent(room.getRoomId(), mapper.toGameInfoResponse(game)));
+
+        events.publishEvent(new GameChangedEvent(room.getRoomId(), gameMapper.toGameInfoResponse(game)));
+    }
+
+    private void updatePlayers(Room room, UUID roomId, PlayerStatus status) {
+        playerRepository.updateRoom(room.getHostPlayerId(), roomId, status);
+        playerRepository.updateRoom(room.getGuestPlayerId(), roomId, status);
     }
 }
