@@ -1,11 +1,11 @@
+
 package com.svi.training.tictactoe.service.impl;
 
 import com.svi.training.tictactoe.dto.request.game.EndGameRequest;
 import com.svi.training.tictactoe.dto.request.game.SaveMoveRequest;
 import com.svi.training.tictactoe.entity.Game;
-import com.svi.training.tictactoe.entity.GameParticipants;
-import com.svi.training.tictactoe.entity.GameTermination;
 import com.svi.training.tictactoe.entity.Move;
+import com.svi.training.tictactoe.enums.EndReason;
 import com.svi.training.tictactoe.enums.ErrorMessages;
 import com.svi.training.tictactoe.enums.GameStatus;
 import com.svi.training.tictactoe.enums.PlayerSymbol;
@@ -22,19 +22,25 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 @Service
 public class GameServiceImpl implements GameService {
+
+    private static final int BOARD_SIZE = 9;
+
     private final GameRepository games;
     private final PlayerRepository players;
     private final MoveMapper moveMapper;
     private final ApplicationEventPublisher events;
 
-    public GameServiceImpl(GameRepository games, PlayerRepository players,
-                           MoveMapper moveMapper, ApplicationEventPublisher events) {
+    public GameServiceImpl(
+            GameRepository games,
+            PlayerRepository players,
+            MoveMapper moveMapper,
+            ApplicationEventPublisher events
+    ) {
         this.games = games;
         this.players = players;
         this.moveMapper = moveMapper;
@@ -43,111 +49,170 @@ public class GameServiceImpl implements GameService {
 
     @Override
     public Game startGame(UUID roomId, UUID hostPlayerId, UUID guestPlayerId) {
-        GameParticipants participants = new GameParticipants(UUID.randomUUID(), roomId, hostPlayerId, guestPlayerId, Instant.now());
-        Game game = assemble(participants, List.of());
-        games.create(participants);
+        Game game = new Game();
+        game.setGameId(UUID.randomUUID());
+        game.setRoomId(roomId);
+        game.setHostPlayerId(hostPlayerId);
+        game.setGuestPlayerId(guestPlayerId);
+        game.setGameStatus(GameStatus.IN_PROGRESS);
+        game.setBoard(BoardUtil.EMPTY_BOARD);
+        game.setNextSymbol(PlayerSymbol.X);
+        game.setCreatedAt(Instant.now());
+
+        games.save(game);
+
+        players.addGame(hostPlayerId, game.getGameId());
+        players.addGame(guestPlayerId, game.getGameId());
+
         return game;
     }
 
     @Override
     public Game getGame(UUID gameId) {
-        GameParticipants participants = participantsOf(gameId);
-        return assemble(participants, games.findByGameId(gameId));
+        Game game = EntityUtil.getOrThrow(
+                games.findById(gameId),
+                ErrorMessages.GAME_NOT_FOUND.getMessage()
+        );
+
+        if (game.getGameStatus() == GameStatus.IN_PROGRESS) {
+            List<Move> saved = games.findMovesByGameId(gameId);
+            String board = BoardUtil.EMPTY_BOARD;
+
+            for (Move move : saved) {
+                board = BoardUtil.applyMove(board, move.getLocation(), move.getSymbol());
+            }
+
+            if (!board.equals(game.getBoard())) {
+                applyBoard(game, board, saved);
+                games.save(game);
+            }
+        }
+
+        return game;
     }
 
     @Override
     public Game endGame(UUID gameId, EndGameRequest request) {
-        GameParticipants participants = participantsOf(gameId);
-        List<Move> moves = games.findByGameId(gameId);
-        Game game = assemble(participants, moves);
+        Game game = getGame(gameId);
+
         if (game.getGameStatus() != GameStatus.IN_PROGRESS) {
             throw new GameConflictException(ErrorMessages.GAME_ALREADY_ENDED.getMessage());
         }
-        PlayerSymbol symbol = symbolOf(participants, request.playerId());
-        UUID winner = symbol == PlayerSymbol.X ? participants.guestPlayerId() : participants.hostPlayerId();
-        games.saveTermination(new GameTermination(gameId, request.playerId(), winner, Instant.now()));
-        return assemble(participants, moves);
+
+        PlayerSymbol symbol = symbolOf(game, request.playerId());
+
+        game.setGameStatus(GameStatus.ABANDONED);
+        game.setWinnerId(playerIdOf(game, opponentOf(symbol)));
+        game.setEndReason(EndReason.FORFEIT);
+        game.setNextSymbol(null);
+        game.setEndedAt(Instant.now());
+
+        games.save(game);
+
+        return game;
     }
 
     @Override
     public Game saveMove(UUID gameId, SaveMoveRequest request) {
-        GameParticipants participants = participantsOf(gameId);
-        List<Move> moves = games.findByGameId(gameId);
-        Game game = assemble(participants, moves);
-        try {
-            if (game.getGameStatus() != GameStatus.IN_PROGRESS) {
-                throw new InvalidMoveException(ErrorMessages.GAME_ALREADY_ENDED.getMessage());
-            }
-            PlayerSymbol symbol = symbolOf(participants, request.playerId());
-            if (request.symbol() != symbol) {
-                throw new InvalidMoveException(ErrorMessages.SYMBOL_MISMATCH.getMessage());
-            }
-            if (request.location() < 0 || request.location() > 8) {
-                throw new InvalidMoveException(ErrorMessages.INVALID_LOCATION.getMessage());
-            }
-            if (game.getNextSymbol() != symbol) {
-                throw new InvalidMoveException(ErrorMessages.NOT_PLAYERS_TURN.getMessage());
-            }
-            if (game.getBoard().charAt(request.location()) != BoardUtil.EMPTY_CELL) {
-                throw new InvalidMoveException(ErrorMessages.CELL_ALREADY_TAKEN.getMessage());
-            }
-            Move move = moveMapper.toEntity(gameId, request, symbol, Instant.now());
-            games.append(move);
-            List<Move> updated = new ArrayList<>(moves);
-            updated.add(move);
-            return assemble(participants, updated);
-        } catch (InvalidMoveException ex) {
-            events.publishEvent(new GameMoveRejectedEvent(participants.roomId(), request.playerId(), ex.getMessage()));
-            throw ex;
-        }
-    }
+        Game game = getGame(gameId);
 
-    private GameParticipants participantsOf(UUID gameId) {
-        return EntityUtil.getOrThrow(games.findParticipants(gameId), ErrorMessages.GAME_NOT_FOUND.getMessage());
-    }
+        if (game.getGameStatus() != GameStatus.IN_PROGRESS) {
+            rejectMove(game, request.playerId(), ErrorMessages.GAME_ALREADY_ENDED.getMessage());
+        }
 
-    private Game assemble(GameParticipants participants, List<Move> moves) {
-        String board = BoardUtil.EMPTY_BOARD;
-        for (Move move : moves) {
-            board = BoardUtil.applyMove(board, move.getLocation(), move.getSymbol());
+        PlayerSymbol symbol = symbolOf(game, request.playerId());
+
+        if (request.symbol() != symbol) {
+            rejectMove(game, request.playerId(), ErrorMessages.SYMBOL_MISMATCH.getMessage());
         }
-        GameTermination termination = games.findTerminationByGameId(participants.gameId()).orElse(null);
-        PlayerSymbol winner = BoardUtil.winnerOf(board);
-        boolean finished = termination != null || winner != null || moves.size() == 9;
-        Game game = new Game();
-        game.setGameId(participants.gameId());
-        game.setRoomId(participants.roomId());
-        game.setCreatedAt(participants.createdAt() != null ? participants.createdAt()
-                : moves.isEmpty() ? null : moves.getFirst().getDateSave());
-        game.setHostPlayerId(participants.hostPlayerId());
-        game.setGuestPlayerId(participants.guestPlayerId());
-        game.setHostPlayerName(EntityUtil.getOrThrow(players.findById(participants.hostPlayerId()),
-                ErrorMessages.PLAYER_NOT_FOUND.getMessage()).getPlayerName());
-        game.setGuestPlayerName(EntityUtil.getOrThrow(players.findById(participants.guestPlayerId()),
-                ErrorMessages.PLAYER_NOT_FOUND.getMessage()).getPlayerName());
-        game.setBoard(board);
-        game.setGameStatus(termination != null ? GameStatus.ABANDONED
-                : finished ? GameStatus.COMPLETED : GameStatus.IN_PROGRESS);
-        if (termination != null) {
-            game.setWinnerId(termination.winnerId());
-            game.setEndedAt(termination.endedAt());
-        } else if (finished) {
-            game.setWinnerId(winner == null ? null : winner == PlayerSymbol.X
-                    ? participants.hostPlayerId() : participants.guestPlayerId());
-            game.setEndedAt(moves.getLast().getDateSave());
+
+        if (game.getNextSymbol() != symbol) {
+            rejectMove(game, request.playerId(), ErrorMessages.NOT_PLAYERS_TURN.getMessage()
+            );
         }
-        game.setNextSymbol(finished ? null : moves.isEmpty() ? PlayerSymbol.X
-                : moves.getLast().getSymbol() == PlayerSymbol.X ? PlayerSymbol.O : PlayerSymbol.X);
+
+        if (request.location() < 0 || request.location() >= BOARD_SIZE) {
+            rejectMove(game, request.playerId(), ErrorMessages.INVALID_LOCATION.getMessage());
+        }
+
+        if (game.getBoard().charAt(request.location()) != BoardUtil.EMPTY_CELL) {
+            rejectMove(game, request.playerId(), ErrorMessages.CELL_ALREADY_TAKEN.getMessage());
+        }
+
+        Move move = moveMapper.toEntity(gameId, request, symbol, Instant.now());
+
+        games.saveMove(move);
+
+        String board = BoardUtil.applyMove(game.getBoard(), move.getLocation(), symbol);
+
+        applyBoard(game, board, games.findMovesByGameId(gameId));
+        games.save(game);
+
         return game;
     }
 
-    private PlayerSymbol symbolOf(GameParticipants participants, UUID playerId) {
-        if (participants.hostPlayerId().equals(playerId)) {
+    private void rejectMove(Game game, UUID playerId, String message) {
+        events.publishEvent(new GameMoveRejectedEvent(game.getRoomId(), playerId, message));
+
+        throw new InvalidMoveException(message);
+    }
+
+    private void applyBoard(Game game, String board, List<Move> saved) {
+        game.setBoard(board);
+
+        PlayerSymbol winner = BoardUtil.winnerOf(board);
+
+        if (winner != null) {
+            completeGame(game, EndReason.WIN, playerIdOf(game, winner), saved);
+        } else if (saved.size() == BOARD_SIZE) {
+            completeGame(game, EndReason.DRAW, null, saved);
+        } else {
+            game.setNextSymbol(nextSymbolAfter(saved.size()));
+        }
+    }
+
+    private void completeGame(
+            Game game,
+            EndReason reason,
+            UUID winnerId,
+            List<Move> saved
+    ) {
+        game.setGameStatus(GameStatus.COMPLETED);
+        game.setEndReason(reason);
+        game.setWinnerId(winnerId);
+        game.setNextSymbol(null);
+        game.setEndedAt(saved.getLast().getDateSave());
+    }
+
+    private PlayerSymbol nextSymbolAfter(int moveCount) {
+        return moveCount % 2 == 0
+                ? PlayerSymbol.X
+                : PlayerSymbol.O;
+    }
+
+    private PlayerSymbol opponentOf(PlayerSymbol symbol) {
+        return symbol == PlayerSymbol.X
+                ? PlayerSymbol.O
+                : PlayerSymbol.X;
+    }
+
+    private UUID playerIdOf(Game game, PlayerSymbol symbol) {
+        return symbol == PlayerSymbol.X
+                ? game.getHostPlayerId()
+                : game.getGuestPlayerId();
+    }
+
+    private PlayerSymbol symbolOf(Game game, UUID id) {
+        if (game.getHostPlayerId().equals(id)) {
             return PlayerSymbol.X;
         }
-        if (participants.guestPlayerId().equals(playerId)) {
+
+        if (game.getGuestPlayerId().equals(id)) {
             return PlayerSymbol.O;
         }
-        throw new InvalidMoveException(ErrorMessages.PLAYER_NOT_IN_GAME.getMessage());
+
+        throw new InvalidMoveException(
+                ErrorMessages.PLAYER_NOT_IN_GAME.getMessage()
+        );
     }
 }

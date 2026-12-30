@@ -30,12 +30,10 @@ public class GameMapper {
                 game.getGameStatus(), game.getWinnerId(), game.getCreatedAt());
     }
 
-    // TODO: check if used
     public GameInfoResponse toGameInfoResponse(Game game) {
         return new GameInfoResponse(game.getGameId(), game.getHostPlayerId(), nameOf(game.getHostPlayerId()),
                 game.getGuestPlayerId(), nameOf(game.getGuestPlayerId()), game.getGameStatus(),
-                BoardUtil.toCells(game.getBoard()), game.getNextSymbol(), game.getWinnerId(),
-                game.getEndedAt(), game.getCreatedAt(), game.getEndReason());
+                BoardUtil.toCells(game.getBoard()), game.getNextSymbol(), game.getWinnerId());
     }
 
     private String nameOf(UUID playerId) {
