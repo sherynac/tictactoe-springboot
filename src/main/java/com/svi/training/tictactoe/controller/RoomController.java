@@ -1,6 +1,5 @@
 package com.svi.training.tictactoe.controller;
 
-import com.svi.training.tictactoe.dto.common.ApiResponse;
 import com.svi.training.tictactoe.dto.request.room.CreateRoomRequest;
 import com.svi.training.tictactoe.dto.request.room.JoinRoomRequest;
 import com.svi.training.tictactoe.dto.request.room.RematchRequest;
@@ -12,7 +11,6 @@ import com.svi.training.tictactoe.dto.response.room.GetScoreResponse;
 import com.svi.training.tictactoe.dto.response.room.JoinRoomResponse;
 import com.svi.training.tictactoe.dto.response.room.RematchResponse;
 import com.svi.training.tictactoe.dto.response.room.WatchRoomResponse;
-import com.svi.training.tictactoe.enums.SuccessMessages;
 import com.svi.training.tictactoe.service.RoomService;
 import com.svi.training.tictactoe.service.RoomGameCoordinator;
 import com.svi.training.tictactoe.service.ScoreService;
@@ -42,45 +40,45 @@ public class RoomController {
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<CreateRoomResponse>> createRoom(@Valid @RequestBody CreateRoomRequest request) {
+    public ResponseEntity<CreateRoomResponse> createRoom(@Valid @RequestBody CreateRoomRequest request) {
         CreateRoomResponse response = roomService.createRoom(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new ApiResponse<>(response, SuccessMessages.ROOM_CREATED));
+                .body(response);
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<LobbyRoomsResponse>> getLobbyRooms() {
-        return ResponseEntity.ok(new ApiResponse<>(roomService.getLobbyRooms(), SuccessMessages.LOBBY_RETRIEVED));
+    public ResponseEntity<LobbyRoomsResponse> getLobbyRooms() {
+        return ResponseEntity.ok(roomService.getLobbyRooms());
     }
 
     @PostMapping("/{roomId}/leave")
-    public ResponseEntity<ApiResponse<LeaveRoomResponse>> leaveRoom(
+    public ResponseEntity<LeaveRoomResponse> leaveRoom(
             @PathVariable UUID roomId, @Valid @RequestBody LeaveRoomRequest request) {
-        return ResponseEntity.ok(new ApiResponse<>(roomService.leaveRoom(roomId, request), SuccessMessages.ROOM_LEFT));
+        return ResponseEntity.ok(roomService.leaveRoom(roomId, request));
     }
 
     @PostMapping("/{roomKey}/join")
-    public ResponseEntity<ApiResponse<JoinRoomResponse>> joinRoom(@PathVariable String roomKey,
+    public ResponseEntity<JoinRoomResponse> joinRoom(@PathVariable String roomKey,
                                                                   @Valid @RequestBody JoinRoomRequest request) {
         JoinRoomResponse response = roomService.joinRoom(roomKey, request);
-        return ResponseEntity.ok(new ApiResponse<>(response, SuccessMessages.JOIN_SUCCESS));
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/{roomKey}")
-    public ResponseEntity<ApiResponse<WatchRoomResponse>> watchRoom(@PathVariable String roomKey) {
-        return ResponseEntity.ok(new ApiResponse<>(roomService.watchRoom(roomKey), SuccessMessages.WATCH_SUCCESS));
+    public ResponseEntity<WatchRoomResponse> watchRoom(@PathVariable String roomKey) {
+        return ResponseEntity.ok(roomService.watchRoom(roomKey));
     }
 
     @PostMapping("/{roomId}/rematch")
-    public ResponseEntity<ApiResponse<RematchResponse>> rematch(
+    public ResponseEntity<RematchResponse> rematch(
             @PathVariable UUID roomId, @Valid @RequestBody RematchRequest request) {
         RematchResponse response = coordinator.rematch(roomId, request);
         return ResponseEntity.status(response.started() ? HttpStatus.CREATED : HttpStatus.OK)
-                .body(new ApiResponse<>(response, SuccessMessages.REMATCH_UPDATED));
+                .body(response);
     }
 
     @GetMapping("/{roomId}/score")
-    public ResponseEntity<ApiResponse<GetScoreResponse>> getScore(@PathVariable UUID roomId) {
-        return ResponseEntity.ok(new ApiResponse<>(scoreService.getScore(roomId), SuccessMessages.SCORE_RETRIEVED));
+    public ResponseEntity<GetScoreResponse> getScore(@PathVariable UUID roomId) {
+        return ResponseEntity.ok(scoreService.getScore(roomId));
     }
 }
