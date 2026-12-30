@@ -46,7 +46,7 @@ public class RoomController {
                 .body(response);
     }
 
-    @GetMapping(params = "key")
+    @GetMapping(params = "roomKey")
     public ResponseEntity<RoomLookupResponse> findRoom(@RequestParam String roomKey) {
         RoomLookupResponse response = roomService.findRoom(roomKey);
         return ResponseEntity.status(HttpStatus.OK)

@@ -10,6 +10,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.UnsatisfiedServletRequestParameterException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -72,10 +74,15 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, ErrorMessages.VALIDATION_FAILED.getMessage(), request, fieldErrors);
     }
 
-    // e.g. a non-UUID {roomId} in the path -> 400, not 500.
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
         String message = ErrorMessages.INVALID_PARAMETER.format(ex.getValue(), ex.getName());
+        return build(HttpStatus.BAD_REQUEST, message, request, null);
+    }
+
+    @ExceptionHandler(UnsatisfiedServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleUnsatisfiedParameter(UnsatisfiedServletRequestParameterException ex, HttpServletRequest request) {
+        String message = ErrorMessages.MISSING_PARAMETER.format("roomKey");
         return build(HttpStatus.BAD_REQUEST, message, request, null);
     }
 

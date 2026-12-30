@@ -32,7 +32,8 @@ public enum ErrorMessages {
     UNEXPECTED_ERROR("Unexpected error"),
     INVALID_PAGINATION("Page must be positive"),
 
-    INVALID_PARAMETER("Invalid value '%s' for parameter '%s'");
+    INVALID_PARAMETER("Invalid value '%s' for parameter '%s'"),
+    MISSING_PARAMETER("Missing required parameter '%s'");
 
     private final String message;
 
