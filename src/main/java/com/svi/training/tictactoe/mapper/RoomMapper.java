@@ -5,7 +5,7 @@ import com.svi.training.tictactoe.dto.response.room.CreateRoomResponse;
 import com.svi.training.tictactoe.dto.response.room.JoinRoomResponse;
 import com.svi.training.tictactoe.dto.response.room.WatchRoomResponse;
 import com.svi.training.tictactoe.entity.Room;
-import com.svi.training.tictactoe.dto.response.room.LobbyRoomsResponse;
+
 import java.util.List;
 import com.svi.training.tictactoe.enums.PlayerSymbol;
 import com.svi.training.tictactoe.enums.RoomStatus;
@@ -16,15 +16,6 @@ import java.util.UUID;
 
 @Component
 public class RoomMapper {
-
-    public static LobbyRoomsResponse toLobbyRooms(List<Room> rooms) {
-        return new LobbyRoomsResponse(rooms.stream()
-                .filter(room -> room.getRoomStatus() == RoomStatus.WAITING)
-                .map(room -> new LobbyRoomsResponse.RoomSummary(room.getRoomId(), room.getRoomKey(),
-                        room.getHostPlayerId(), room.getRoomStatus()))
-                .toList());
-    }
-
     public Room toEntity(UUID hostPlayerId, String roomKey) {
         Room room = new Room();
         room.setRoomId(UUID.randomUUID());
