@@ -1,6 +1,5 @@
 package com.svi.training.tictactoe.config;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
@@ -22,9 +21,6 @@ public class RecordsConfig {
     @NotBlank
     private String rooms;
 
-    @NotBlank
-    private String playerGames;
-
     public Path getGamesPath() {
         return Path.of(games);
     }
@@ -35,10 +31,6 @@ public class RecordsConfig {
 
     public Path getRoomsPath() {
         return Path.of(rooms);
-    }
-
-    public Path getPlayerGamesPath() {
-        return Path.of(playerGames);
     }
 
     public String getGames() {
@@ -65,11 +57,4 @@ public class RecordsConfig {
         this.rooms = rooms;
     }
 
-    public String getPlayerGames() {
-        return playerGames;
-    }
-
-    public void setPlayerGames(String playerGames) {
-        this.playerGames = playerGames;
-    }
 }

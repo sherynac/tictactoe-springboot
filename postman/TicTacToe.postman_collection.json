@@ -1,0 +1,4015 @@
+{
+    "info": {
+        "_postman_id": "fe01b4be-636c-4f38-aeb2-3ba758aec05f",
+        "name": "TicTacToe API",
+        "description": {
+            "type": "text/markdown",
+            "content": "Run Health, Players, Rooms, Join and Watch, then REST Moves. End Game and Score and Rematch use the joined game. Move requests use REST. WebSocket subscriptions receive updates on /topic/rooms/{roomId} and lobby lists on /topic/lobby."
+        },
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [
+        {
+            "key": "baseUrl",
+            "value": "http://localhost:8081",
+            "type": "string",
+            "description": "Base URL of the running app. server.port is 8081 in application.yaml."
+        }
+    ],
+    "item": [
+        {
+            "name": "Health",
+            "item": [
+                {
+                    "name": "Actuator Health",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test('Status is 200 OK', function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "});",
+                                    "pm.test('Actuator status is UP', function () {",
+                                    "    pm.expect(pm.response.json().status).to.eql('UP');",
+                                    "});"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/actuator/health",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "actuator",
+                                "health"
+                            ]
+                        },
+                        "description": "Spring Boot Actuator health endpoint. Expect 200 with JSON like `{\"status\":\"UP\",\"groups\":[\"liveness\",\"readiness\"]}`."
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Players",
+            "item": [
+                {
+                    "name": "Create Player",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.collectionVariables.unset('testPlayerId');",
+                                    "const suffix = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '').slice(0, 6);",
+                                    "pm.collectionVariables.set('testPlayerName', 'Alice ' + suffix);"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 201', function () {",
+                                    "    pm.response.to.have.status(201);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    ",
+                                    "    pm.expect(json.data.playerId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                                    "    pm.expect(json.data.playerName).to.eql(pm.collectionVariables.get('testPlayerName'));",
+                                    "    pm.collectionVariables.set('testPlayerId', json.data.playerId);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "description": "Creates a unique player. Records persist between runs.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerName\":\"{{testPlayerName}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Player - Duplicate Name",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.collectionVariables.set('duplicateName', '  ' + (pm.collectionVariables.get('testPlayerName') || '').toLowerCase() + '  ');"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 409', function () {",
+                                    "    pm.response.to.have.status(409);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(409);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.include('Player name already exists');",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "description": "",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerName\":\"{{duplicateName}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Player - Blank Name",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql('Validation failed');",
+                                    "    pm.expect(json.fieldErrors.map(x => x.field)).to.include.members([\"playerName\"]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "description": "Required fields are validated.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerName\":\"   \"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Player - Missing Name",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql('Validation failed');",
+                                    "    pm.expect(json.fieldErrors.map(x => x.field)).to.include.members([\"playerName\"]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "description": "Required fields are validated.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Player - Null Name",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql('Validation failed');",
+                                    "    pm.expect(json.fieldErrors.map(x => x.field)).to.include.members([\"playerName\"]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "description": "Required fields are validated.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerName\":null}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Player - Name Too Long",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql('Validation failed');",
+                                    "    pm.expect(json.fieldErrors.map(x => x.field)).to.include.members([\"playerName\"]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "description": "Required fields are validated.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerName\":\"1234567890123456\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Player - Malformed JSON",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Malformed request body\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "description": "Malformed request body",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{not json}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Player - Empty Body",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Malformed request body\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "description": "Malformed request body",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Player - Unsupported Media Type",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 415', function () {",
+                                    "    pm.response.to.have.status(415);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(415);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Unsupported media type\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "text/plain"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "description": "Unsupported media type",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Player - Comma and Quotes",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+                                    "pm.test('Name format is rejected', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.message).to.eql('Validation failed');",
+                                    "    pm.expect(json.fieldErrors).to.deep.include({field: 'playerName', message: 'Player name must contain only letters, numbers and spaces'});",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "description": "Only ASCII letters, numbers and spaces are accepted.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerName\":\"Eve, \\\"Q\\\"\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Player - Punctuation",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+                                    "pm.test('Name format is rejected', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.message).to.eql('Validation failed');",
+                                    "    pm.expect(json.fieldErrors).to.deep.include({field: 'playerName', message: 'Player name must contain only letters, numbers and spaces'});",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "description": "Only ASCII letters, numbers and spaces are accepted.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerName\":\"Noah!\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Rooms",
+            "item": [
+                {
+                    "name": "Prepare Room Host",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.collectionVariables.unset('roomHostId');",
+                                    "pm.collectionVariables.set('roomHostName', \"Isaw Master\");",
+                                    "['createdRoomId', 'createdRoomKey', 'lowerRoomKey', 'joinedGameId'].forEach(k => pm.collectionVariables.unset(k));"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 201', function () {",
+                                    "    pm.response.to.have.status(201);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    ",
+                                    "    pm.expect(json.data.playerId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                                    "    pm.expect(json.data.playerName).to.eql(pm.collectionVariables.get('roomHostName'));",
+                                    "    pm.collectionVariables.set('roomHostId', json.data.playerId);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "description": "Creates player Isaw Master. Names must be unique; change the name or remove the previous test record before rerunning.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerName\":\"{{roomHostName}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Room",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "['createdRoomId', 'createdRoomKey', 'lowerRoomKey', 'joinedGameId'].forEach(k => pm.collectionVariables.unset(k));"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 201', function () {",
+                                    "    pm.response.to.have.status(201);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    ",
+                                    "    pm.expect(json.msg).to.eql('Room created successfully!');",
+                                    "    pm.expect(json.data.roomId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                                    "    pm.expect(json.data.roomKey).to.match(/^[0-9A-F]{8}$/);",
+                                    "    pm.expect(json.data.hostPlayerId).to.eql(pm.collectionVariables.get('roomHostId'));",
+                                    "    pm.expect(json.data.hostSymbol).to.eql('X');",
+                                    "    pm.collectionVariables.set('createdRoomId', json.data.roomId);",
+                                    "    pm.collectionVariables.set('createdRoomKey', json.data.roomKey);",
+                                    "    pm.collectionVariables.set('lowerRoomKey', json.data.roomKey.toLowerCase());",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "Creates a waiting room. Run after Prepare Room Host.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"hostPlayerId\":\"{{roomHostId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Room - Host Already in Room",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 409', function () {",
+                                    "    pm.response.to.have.status(409);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(409);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Player already has an active room or game\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "Player already has an active room or game",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"hostPlayerId\":\"{{roomHostId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Room - Unknown Host",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 404', function () {",
+                                    "    pm.response.to.have.status(404);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(404);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Player not found\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "Player not found",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"hostPlayerId\":\"{{$guid}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Room - Missing Host",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql('Validation failed');",
+                                    "    pm.expect(json.fieldErrors.map(x => x.field)).to.include.members([\"hostPlayerId\"]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "Required fields are validated.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Room - Null Host",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql('Validation failed');",
+                                    "    pm.expect(json.fieldErrors.map(x => x.field)).to.include.members([\"hostPlayerId\"]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "Required fields are validated.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"hostPlayerId\":null}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Room - Invalid UUID",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Malformed request body\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "Malformed request body",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"hostPlayerId\":\"not-a-uuid\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Room - Empty Host ID",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(['Validation failed', 'Malformed request body']).to.include(json.message);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "An empty ID is rejected.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"hostPlayerId\":\"\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Room - Wrong Type",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Malformed request body\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "Malformed request body",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"hostPlayerId\":{}}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Room - Malformed JSON",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Malformed request body\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "Malformed request body",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"hostPlayerId\":",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Room - Empty Body",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Malformed request body\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "Malformed request body",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Room - JSON Null",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Malformed request body\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "Malformed request body",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "null",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Room - JSON Array",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Malformed request body\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "Malformed request body",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "[]",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Room - Unsupported Media Type",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 415', function () {",
+                                    "    pm.response.to.have.status(415);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(415);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Unsupported media type\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "text/plain"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "Unsupported media type",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Rooms - Wrong Method",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 405', function () {",
+                                    "    pm.response.to.have.status(405);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(405);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Method not allowed\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "Method not allowed"
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Join and Watch",
+            "description": "Run after Rooms. Join a fresh room to receive the game and use its ID for End Game and Rematch.",
+            "item": [
+                {
+                    "name": "Prepare Guest",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.collectionVariables.unset('joinGuestId');",
+                                    "pm.collectionVariables.set('joinGuestName', \"Quick Quick\");"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 201', function () {",
+                                    "    pm.response.to.have.status(201);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    ",
+                                    "    pm.expect(json.data.playerId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                                    "    pm.expect(json.data.playerName).to.eql(pm.collectionVariables.get('joinGuestName'));",
+                                    "    pm.collectionVariables.set('joinGuestId', json.data.playerId);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "description": "Creates player Quick Quick. Names must be unique; change the name or remove the previous test record before rerunning.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerName\":\"{{joinGuestName}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Prepare Spectator",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.collectionVariables.unset('watchPlayerId');",
+                                    "const suffix = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '').slice(0, 6);",
+                                    "pm.collectionVariables.set('watchPlayerName', 'Noah ' + suffix);"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 201', function () {",
+                                    "    pm.response.to.have.status(201);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    ",
+                                    "    pm.expect(json.data.playerId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                                    "    pm.expect(json.data.playerName).to.eql(pm.collectionVariables.get('watchPlayerName'));",
+                                    "    pm.collectionVariables.set('watchPlayerId', json.data.playerId);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "description": "Creates a unique player. Records persist between runs.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerName\":\"{{watchPlayerName}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Watch - Waiting Room",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 409', function () {",
+                                    "    pm.response.to.have.status(409);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(409);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Room is not in game\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}",
+                        "description": "Room is not in game"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Host Already in Lobby",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 409', function () {",
+                                    "    pm.response.to.have.status(409);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(409);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Player is already in this room\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}/join",
+                        "description": "Player is already in this room",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{roomHostId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Unknown Room",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 404', function () {",
+                                    "    pm.response.to.have.status(404);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(404);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Room not found\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/UNKNOWN1/join",
+                        "description": "Room not found",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{joinGuestId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Unknown Player",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 404', function () {",
+                                    "    pm.response.to.have.status(404);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(404);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Player not found\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}/join",
+                        "description": "Player not found",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{$guid}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Missing Player",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql('Validation failed');",
+                                    "    pm.expect(json.fieldErrors.map(x => x.field)).to.include.members([\"playerId\"]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}/join",
+                        "description": "Required fields are validated.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Null Player",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql('Validation failed');",
+                                    "    pm.expect(json.fieldErrors.map(x => x.field)).to.include.members([\"playerId\"]);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}/join",
+                        "description": "Required fields are validated.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":null}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Invalid UUID",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Malformed request body\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}/join",
+                        "description": "Malformed request body",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"invalid\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Wrong Field Type",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Malformed request body\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}/join",
+                        "description": "Malformed request body",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":{}}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Malformed JSON",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Malformed request body\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}/join",
+                        "description": "Malformed request body",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Empty Body",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 400', function () {",
+                                    "    pm.response.to.have.status(400);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(400);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Malformed request body\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}/join",
+                        "description": "Malformed request body",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Unsupported Media Type",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 415', function () {",
+                                    "    pm.response.to.have.status(415);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(415);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Unsupported media type\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "text/plain"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}/join",
+                        "description": "Unsupported media type",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{joinGuestId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Wrong Method",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 405', function () {",
+                                    "    pm.response.to.have.status(405);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(405);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Method not allowed\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}/join",
+                        "description": "Method not allowed"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Unknown Endpoint",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 404', function () {",
+                                    "    pm.response.to.have.status(404);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(404);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Endpoint not found\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/rooms/UNKNOWN1/join/extra",
+                        "description": "Endpoint not found"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join Room",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 200', function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.data.game.hostPlayerName).to.eql(pm.collectionVariables.get('roomHostName'));",
+                                    "    pm.expect(json.data.game.guestPlayerName).to.eql(pm.collectionVariables.get('joinGuestName'));",
+                                    "    ",
+                                    "    pm.expect(json.data.roomId).to.eql(pm.collectionVariables.get('createdRoomId'));",
+                                    "    pm.expect(json.data.playerSymbol).to.eql('O');",
+                                    "    pm.expect(json.data.game.status).to.eql('IN_PROGRESS');",
+                                    "    pm.expect(json.data.game.hostPlayerId).to.eql(pm.collectionVariables.get('roomHostId'));",
+                                    "    pm.expect(json.data.game.guestPlayerId).to.eql(pm.collectionVariables.get('joinGuestId'));",
+                                    "    pm.expect(json.data.game.board).to.eql(Array(9).fill(''));",
+                                    "    pm.expect(json.data.game.nextSymbol).to.eql('X');",
+                                    "    pm.collectionVariables.set('joinedGameId', json.data.game.gameId);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{lowerRoomKey}}/join",
+                        "description": "Lowercase key verifies normalization. Joining starts the game.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{joinGuestId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Reconnect Guest",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 200', function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    ",
+                                    "    pm.expect(json.data.playerSymbol).to.eql('O');",
+                                    "    pm.expect(json.data.game.gameId).to.eql(pm.collectionVariables.get('joinedGameId'));",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}/join",
+                        "description": "Rejoining returns the same game.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{joinGuestId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Reconnect Host",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 200', function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    ",
+                                    "    pm.expect(json.data.playerSymbol).to.eql('X');",
+                                    "    pm.expect(json.data.game.gameId).to.eql(pm.collectionVariables.get('joinedGameId'));",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}/join",
+                        "description": "The host can recover the game after missing the WebSocket event.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{roomHostId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Game Already Started",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 409', function () {",
+                                    "    pm.response.to.have.status(409);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(409);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Room is already in game\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}/join",
+                        "description": "Room is already in game",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{watchPlayerId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Watch Room",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 200', function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.data.game.hostPlayerName).to.eql(pm.collectionVariables.get('roomHostName'));",
+                                    "    pm.expect(json.data.game.guestPlayerName).to.eql(pm.collectionVariables.get('joinGuestName'));",
+                                    "    ",
+                                    "    pm.expect(json.data.roomId).to.eql(pm.collectionVariables.get('createdRoomId'));",
+                                    "    pm.expect(json.data.game.gameId).to.eql(pm.collectionVariables.get('joinedGameId'));",
+                                    "    pm.expect(json.data.game.board).to.have.lengthOf(9);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{lowerRoomKey}}",
+                        "description": "Retrieves the active game using a lowercase room key."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Watch - Unknown Key",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 404', function () {",
+                                    "    pm.response.to.have.status(404);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(404);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Room not found\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/rooms/UNKNOWN1",
+                        "description": "Room not found"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Create Other Room",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 201', function () {",
+                                    "    pm.response.to.have.status(201);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    ",
+                                    "    pm.collectionVariables.set('otherRoomKey', json.data.roomKey);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "description": "Creates another waiting room.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"hostPlayerId\":\"{{watchPlayerId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Player in Another Game",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 409', function () {",
+                                    "    pm.response.to.have.status(409);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(409);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Player already has an active room or game\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{otherRoomKey}}/join",
+                        "description": "Player already has an active room or game",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{joinGuestId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Closed Room",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "if (!pm.collectionVariables.get('closedRoomKey') || !pm.collectionVariables.get('closedRoomGuestId')) pm.execution.skipRequest();"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 409', function () {",
+                                    "    pm.response.to.have.status(409);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(409);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Room is not waiting\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{closedRoomKey}}/join",
+                        "description": "Room is not waiting",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{closedRoomGuestId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Watch - Closed Room",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "if (!pm.collectionVariables.get('closedRoomKey')) pm.execution.skipRequest();"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 409', function () {",
+                                    "    pm.response.to.have.status(409);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(409);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Room is not in game\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{closedRoomKey}}",
+                        "description": "Room is not in game"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Join - Full Waiting Room Fixture",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "if (!pm.collectionVariables.get('fullWaitingRoomKey') || !pm.collectionVariables.get('fullRoomGuestId')) pm.execution.skipRequest();"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('HTTP status is 409', function () {",
+                                    "    pm.response.to.have.status(409);",
+                                    "});",
+                                    "pm.test('Response contract', function () {",
+                                    "    const json = pm.response.json();",
+                                    "    pm.expect(json.status).to.eql(409);",
+                                    "    pm.expect(json.path).to.eql(pm.variables.replaceIn(pm.request.url.getPath()));",
+                                    "    pm.expect(Number.isNaN(Date.parse(json.timestamp))).to.eql(false);",
+                                    "    pm.expect(json.message).to.eql(\"Room is full\");",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{fullWaitingRoomKey}}/join",
+                        "description": "Room is full",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{fullRoomGuestId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "REST Moves",
+            "description": "Run in order. Creates fresh players and plays a win and a draw using REST.",
+            "item": [
+                {
+                    "name": "Prepare Host",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerName\":\"{{moveHostName}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.variables.set('moveHostName', 'H' + pm.variables.replaceIn('{{$guid}}').replace(/-/g, '').slice(0, 10));",
+                                    "pm.collectionVariables.set('moveHostName', pm.variables.get('moveHostName'));"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                                    "pm.collectionVariables.set('moveHostId', pm.response.json().data.playerId);"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Prepare Guest",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/players",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerName\":\"{{moveGuestName}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.variables.set('moveGuestName', 'G' + pm.variables.replaceIn('{{$guid}}').replace(/-/g, '').slice(0, 10));",
+                                    "pm.collectionVariables.set('moveGuestName', pm.variables.get('moveGuestName'));"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                                    "pm.collectionVariables.set('moveGuestId', pm.response.json().data.playerId);"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Create Win Room",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"hostPlayerId\":\"{{moveHostId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                                    "pm.collectionVariables.set('moveRoomKey', pm.response.json().data.roomKey);"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Join Win Room",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{moveRoomKey}}/join",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveGuestId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.collectionVariables.set('moveGameId', pm.response.json().data.game.gameId);"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Missing Location",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveHostId}}\",\"symbol\":\"X\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Wrong Turn",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveGuestId}}\",\"symbol\":\"O\",\"location\":0}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Host X at 0",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveHostId}}\",\"symbol\":\"X\",\"location\":0}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Cell Taken",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveGuestId}}\",\"symbol\":\"O\",\"location\":0}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 422', () => pm.response.to.have.status(422));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Guest O at 3",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveGuestId}}\",\"symbol\":\"O\",\"location\":3}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Host X at 1",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveHostId}}\",\"symbol\":\"X\",\"location\":1}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Guest O at 4",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveGuestId}}\",\"symbol\":\"O\",\"location\":4}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Host Wins",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveHostId}}\",\"symbol\":\"X\",\"location\":2}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.test('Game completed', () => { const g = pm.response.json().data; pm.expect(g.status).to.eql('COMPLETED'); pm.expect(g.winnerId).to.eql(pm.collectionVariables.get('moveHostId')); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Move After End",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveGuestId}}\",\"symbol\":\"O\",\"location\":5}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Create Draw Room",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"hostPlayerId\":\"{{moveHostId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                                    "pm.collectionVariables.set('moveRoomKey', pm.response.json().data.roomKey);"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Join Draw Room",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{moveRoomKey}}/join",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveGuestId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.collectionVariables.set('moveGameId', pm.response.json().data.game.gameId);"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Draw Move 1",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveHostId}}\",\"symbol\":\"X\",\"location\":0}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Draw Move 2",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveGuestId}}\",\"symbol\":\"O\",\"location\":1}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Draw Move 3",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveHostId}}\",\"symbol\":\"X\",\"location\":2}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Draw Move 4",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveGuestId}}\",\"symbol\":\"O\",\"location\":4}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Draw Move 5",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveHostId}}\",\"symbol\":\"X\",\"location\":3}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Draw Move 6",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveGuestId}}\",\"symbol\":\"O\",\"location\":5}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Draw Move 7",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveHostId}}\",\"symbol\":\"X\",\"location\":7}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Draw Move 8",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveGuestId}}\",\"symbol\":\"O\",\"location\":6}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Draw Move 9",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/moves",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveHostId}}\",\"symbol\":\"X\",\"location\":8}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.test('Draw completed', () => { const g = pm.response.json().data; pm.expect(g.status).to.eql('COMPLETED'); pm.expect(g.winnerId == null).to.eql(true); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Get Replay",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/games/{{moveGameId}}/replay"
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.test('Nine moves', () => pm.expect(pm.response.json().data.moves).to.have.lengthOf(9));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Get Player Games",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/players/{{moveHostId}}/games"
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.test('Paged history contract', () => {",
+                                    "    const data = pm.response.json().data;",
+                                    "    pm.expect(data.games).to.be.an('array');",
+                                    "    pm.expect(data.page).to.eql(1);",
+                                    "    pm.expect(data.size).to.eql(10);",
+                                    "    pm.expect(data.total).to.be.a('number');",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Create Lobby Room",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"hostPlayerId\":\"{{moveHostId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                                    "pm.collectionVariables.set('moveLobbyRoomId', pm.response.json().data.roomId);"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "List Lobby",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/rooms"
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.test('Lobby contains room', () => pm.expect(pm.response.json().data.rooms.map(r => r.roomId)).to.include(pm.collectionVariables.get('moveLobbyRoomId')));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                },
+                {
+                    "name": "Leave Lobby",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{moveLobbyRoomId}}/leave",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{moveHostId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.test('Room closed', () => pm.expect(pm.response.json().data.status).to.eql('CLOSED'));"
+                                ]
+                            }
+                        }
+                    ],
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "End Game",
+            "description": "Run Rooms > Create Room and Join and Watch > Join Room first. Ending a game forfeits it to the other player. Use a fresh joined game for each run. Run these requests in order.",
+            "item": [
+                {
+                    "name": "Rematch - Active Game",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomId}}/rematch",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"gameId\":\"{{joinedGameId}}\",\"playerId\":\"{{roomHostId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "End - Unknown Game",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 404', function () { pm.response.to.have.status(404); });",
+                                    "pm.test('Game not found', () => pm.expect(pm.response.json().message).to.eql('Game not found'));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{$guid}}/end",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{roomHostId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "End - Invalid Game ID",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/invalid/end",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{roomHostId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "End - Missing Player",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{joinedGameId}}/end",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "End - Null Player",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{joinedGameId}}/end",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":null}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "End - Invalid Player ID",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{joinedGameId}}/end",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"invalid\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "End - Malformed JSON",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{joinedGameId}}/end",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "End - Empty Body",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 400', function () { pm.response.to.have.status(400); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{joinedGameId}}/end",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "End - Unsupported Media Type",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 415', function () { pm.response.to.have.status(415); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "text/plain"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{joinedGameId}}/end",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "plain text",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "End - Wrong Method",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 405', function () { pm.response.to.have.status(405); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{joinedGameId}}/end"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "End - Player Not in Game",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 422', function () { pm.response.to.have.status(422); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{joinedGameId}}/end",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{$guid}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "End Game - Host Forfeits",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                                    "pm.test('Guest wins by forfeit', function () {",
+                                    "    const data = pm.response.json().data;",
+                                    "    pm.expect(data.gameId).to.eql(pm.collectionVariables.get('joinedGameId'));",
+                                    "    pm.expect(data.status).to.eql('ABANDONED');",
+                                    "    pm.expect(data.result).to.eql('ABANDONED');",
+                                    "    pm.expect(data.winnerId).to.eql(pm.collectionVariables.get('joinGuestId'));",
+                                    "    pm.expect(Date.parse(data.endedAt)).to.not.be.NaN;",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{joinedGameId}}/end",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{roomHostId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "End - Already Ended",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 409', function () { pm.response.to.have.status(409); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/games/{{joinedGameId}}/end",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"playerId\":\"{{joinGuestId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Watch - Ended Game",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.test('Game is abandoned', () => {",
+                                    "    const game = pm.response.json().data.game;",
+                                    "    pm.expect(game.status).to.eql('ABANDONED');",
+                                    "    pm.expect(game.nextSymbol == null).to.eql(true);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomKey}}"
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Score and Rematch",
+            "description": "Run after End Game on the same joined game. The host forfeited, so the guest has one win. Both players must agree to start the next game.",
+            "item": [
+                {
+                    "name": "Score - After Forfeit",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.test('Guest has one win', () => { const s = pm.response.json().data; pm.expect(s.hostWins).to.eql(0); pm.expect(s.guestWins).to.eql(1); pm.expect(s.draws).to.eql(0); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomId}}/score"
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Rematch - Host Requests",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.test('Waiting for guest', () => { const d = pm.response.json().data; pm.expect(d.started).to.eql(false); pm.expect(d.requestedBy).to.eql(pm.collectionVariables.get('roomHostId')); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomId}}/rematch",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"gameId\":\"{{joinedGameId}}\",\"playerId\":\"{{roomHostId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Rematch - Repeat Request",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomId}}/rematch",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"gameId\":\"{{joinedGameId}}\",\"playerId\":\"{{roomHostId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Rematch - Guest Accepts",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                                    "pm.test('New game started', () => { const d = pm.response.json().data; pm.expect(d.started).to.eql(true); pm.expect(d.game.gameId).not.to.eql(pm.collectionVariables.get('joinedGameId')); pm.collectionVariables.set('rematchGameId', d.game.gameId); });"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomId}}/rematch",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"gameId\":\"{{joinedGameId}}\",\"playerId\":\"{{joinGuestId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Rematch - Stale Request",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomId}}/rematch",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"gameId\":\"{{joinedGameId}}\",\"playerId\":\"{{joinGuestId}}\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Score - During Rematch",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.test('Active game does not affect score', () => pm.expect(pm.response.json().data.guestWins).to.eql(1));"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": "{{baseUrl}}/api/v1/rooms/{{createdRoomId}}/score"
+                    },
+                    "response": []
+                }
+            ]
+        }
+    ]
+}

@@ -2,11 +2,11 @@ package com.svi.training.tictactoe.controller;
 
 import com.svi.training.tictactoe.dto.common.ApiResponse;
 import com.svi.training.tictactoe.dto.request.game.SaveMoveRequest;
+import com.svi.training.tictactoe.dto.request.game.EndGameRequest;
+import com.svi.training.tictactoe.dto.response.game.EndGameResponse;
 import com.svi.training.tictactoe.dto.response.game.GameInfoResponse;
-import com.svi.training.tictactoe.entity.Game;
 import com.svi.training.tictactoe.enums.SuccessMessages;
-import com.svi.training.tictactoe.mapper.GameMapper;
-import com.svi.training.tictactoe.service.GameService;
+import com.svi.training.tictactoe.service.RoomGameCoordinator;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,19 +22,22 @@ import java.util.UUID;
 @RequestMapping("/api/v1/games")
 public class GameController {
 
-    private final GameService gameService;
-    private final GameMapper gameMapper;
+    private final RoomGameCoordinator coordinator;
 
-    public GameController(GameService gameService, GameMapper gameMapper) {
-        this.gameService = gameService;
-        this.gameMapper = gameMapper;
+    public GameController(RoomGameCoordinator coordinator) {
+        this.coordinator = coordinator;
+    }
+
+    @PostMapping("/{gameId}/end")
+    public ResponseEntity<ApiResponse<EndGameResponse>> endGame(@PathVariable UUID gameId,
+                                                                @Valid @RequestBody EndGameRequest request) {
+        return ResponseEntity.ok(new ApiResponse<>(coordinator.endGame(gameId, request), SuccessMessages.GAME_ENDED));
     }
 
     @PostMapping("/{gameId}/moves")
     public ResponseEntity<ApiResponse<GameInfoResponse>> saveMove(@PathVariable UUID gameId,
                                                                     @Valid @RequestBody SaveMoveRequest request) {
-        Game updatedGame = gameService.saveMove(gameId, request);
         return ResponseEntity.status(HttpStatus.OK)
-                .body(new ApiResponse<>(gameMapper.toGameInfoResponse(updatedGame), SuccessMessages.MOVE_SAVED));
+                .body(new ApiResponse<>(coordinator.saveMove(gameId, request), SuccessMessages.MOVE_SAVED));
     }
 }

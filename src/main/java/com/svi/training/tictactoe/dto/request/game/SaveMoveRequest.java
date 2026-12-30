@@ -14,7 +14,8 @@ public record SaveMoveRequest(
         @NotNull(message = "Symbol is required")
         PlayerSymbol symbol,
 
+        @NotNull(message = "Location is required")
         @Min(0) @Max(8)
-        int location
+        Integer location
 ) {
 }

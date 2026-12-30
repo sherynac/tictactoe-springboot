@@ -18,6 +18,7 @@ public class Room {
     private UUID hostPlayerId;
     private UUID guestPlayerId;
     private Instant createdAt;
+    private UUID rematchRequestedBy;
     private List<UUID> gameIds = new ArrayList<>();
 
     public UUID getCurrentGameId() {

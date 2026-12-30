@@ -1,4 +1,7 @@
 package com.svi.training.tictactoe.dto.response.room;
 
-public class LeaveRoomResponse {
+import com.svi.training.tictactoe.enums.RoomStatus;
+import java.util.UUID;
+
+public record LeaveRoomResponse(UUID roomId, RoomStatus status) {
 }

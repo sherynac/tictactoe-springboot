@@ -6,6 +6,8 @@ import com.svi.training.tictactoe.enums.RoomStatus;
 import com.svi.training.tictactoe.repository.RoomRepository;
 import com.svi.training.tictactoe.util.FileUtil;
 import org.springframework.stereotype.Repository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,8 +24,9 @@ import java.util.stream.Collectors;
 
 @Repository
 public class RoomRepositoryImpl implements RoomRepository {
+    private static final Logger log = LoggerFactory.getLogger(RoomRepositoryImpl.class);
     private static final Set<RoomStatus> ACTIVE_STATUSES = Set.of(
-            RoomStatus.WAITING, RoomStatus.READY, RoomStatus.IN_GAME
+            RoomStatus.WAITING, RoomStatus.IN_GAME
     );
     private static final int FIELD_COUNT = 6;
     private static final String FILE_EXTENSION = ".txt";
@@ -32,6 +35,7 @@ public class RoomRepositoryImpl implements RoomRepository {
 
     public RoomRepositoryImpl(RecordsConfig config) {
         this.roomsPath = config.getRoomsPath();
+        FileUtil.createDirectories(roomsPath);
     }
 
     @Override
@@ -46,7 +50,8 @@ public class RoomRepositoryImpl implements RoomRepository {
                         room.getHostPlayerId().toString(),
                         FileUtil.formatOptionalUuid(room.getGuestPlayerId()),
                         FileUtil.formatOptionalUuid(gameId),
-                        room.getCreatedAt().toString()
+                        room.getCreatedAt().toString(),
+                        FileUtil.formatOptionalUuid(room.getRematchRequestedBy())
                 )))
                 .toList();
         FileUtil.writeLines(fileOf(room.getRoomId()), lines);
@@ -62,17 +67,12 @@ public class RoomRepositoryImpl implements RoomRepository {
     @Override
     public Optional<Room> findById(UUID roomId) {
         Path file = fileOf(roomId);
-        return Files.exists(file) ? Optional.of(readRoom(file)) : Optional.empty();
+        return Files.exists(file) ? readSafely(file) : Optional.empty();
     }
 
     @Override
     public Optional<Room> findByRoomKey(String roomKey) {
         return findFirst(room -> room.getRoomKey().equals(roomKey));
-    }
-
-    @Override
-    public Optional<Room> findByGameId(UUID gameId) {
-        return findFirst(room -> room.getGameIds().contains(gameId));
     }
 
     @Override
@@ -84,10 +84,21 @@ public class RoomRepositoryImpl implements RoomRepository {
         return findAll().stream().filter(condition).findFirst();
     }
 
-    private List<Room> findAll() {
+    @Override
+    public List<Room> findAll() {
         return FileUtil.listFiles(roomsPath, "*" + FILE_EXTENSION).stream()
-                .map(this::readRoom)
+                .map(this::readSafely)
+                .flatMap(Optional::stream)
                 .toList();
+    }
+
+    private Optional<Room> readSafely(Path file) {
+        try {
+            return Optional.of(readRoom(file));
+        } catch (RuntimeException ex) {
+            log.warn("Skipping unreadable room file {}: {}", file, ex.getMessage());
+            return Optional.empty();
+        }
     }
 
     private Room readRoom(Path file) {
@@ -96,7 +107,7 @@ public class RoomRepositoryImpl implements RoomRepository {
                 .toList();
 
         if (records.isEmpty()
-                || records.stream().anyMatch(values -> values.size() != FIELD_COUNT)) {
+                || records.stream().anyMatch(values -> values.size() != FIELD_COUNT && values.size() != FIELD_COUNT + 1)) {
             throw new IllegalStateException("Invalid room file: " + file);
         }
 
@@ -109,6 +120,7 @@ public class RoomRepositoryImpl implements RoomRepository {
         room.setHostPlayerId(UUID.fromString(first.get(2)));
         room.setGuestPlayerId(FileUtil.parseOptionalUuid(first.get(3)));
         room.setCreatedAt(Instant.parse(first.get(5)));
+        room.setRematchRequestedBy(first.size() > FIELD_COUNT ? FileUtil.parseOptionalUuid(first.get(6)) : null);
         room.setGameIds(records.stream()
                 .map(values -> FileUtil.parseOptionalUuid(values.get(4)))
                 .filter(Objects::nonNull)
