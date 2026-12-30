@@ -3,6 +3,7 @@ package com.svi.training.tictactoe.service.impl;
 
 import com.svi.training.tictactoe.dto.request.game.EndGameRequest;
 import com.svi.training.tictactoe.dto.request.game.SaveMoveRequest;
+import com.svi.training.tictactoe.dto.response.game.ReplayResponse;
 import com.svi.training.tictactoe.entity.Game;
 import com.svi.training.tictactoe.entity.Move;
 import com.svi.training.tictactoe.enums.EndReason;
@@ -16,12 +17,14 @@ import com.svi.training.tictactoe.mapper.MoveMapper;
 import com.svi.training.tictactoe.repository.GameRepository;
 import com.svi.training.tictactoe.repository.PlayerRepository;
 import com.svi.training.tictactoe.service.GameService;
+import com.svi.training.tictactoe.service.LifecycleLock;
 import com.svi.training.tictactoe.util.BoardUtil;
 import com.svi.training.tictactoe.util.EntityUtil;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -34,17 +37,20 @@ public class GameServiceImpl implements GameService {
     private final PlayerRepository players;
     private final MoveMapper moveMapper;
     private final ApplicationEventPublisher events;
+    private final LifecycleLock lock;
 
     public GameServiceImpl(
             GameRepository games,
             PlayerRepository players,
             MoveMapper moveMapper,
-            ApplicationEventPublisher events
+            ApplicationEventPublisher events,
+            LifecycleLock lock
     ) {
         this.games = games;
         this.players = players;
         this.moveMapper = moveMapper;
         this.events = events;
+        this.lock = lock;
     }
 
     @Override
@@ -110,6 +116,31 @@ public class GameServiceImpl implements GameService {
         games.save(game);
 
         return game;
+    }
+
+    @Override
+    public ReplayResponse getReplay(UUID gameId) {
+        synchronized (lock) {
+            Game game = getGame(gameId);
+
+            List<Move> moves = games.findMovesByGameId(gameId);
+
+            List<ReplayResponse.MoveView> views = new ArrayList<>();
+
+            for (int i = 0; i < moves.size(); i++) {
+                Move move = moves.get(i);
+
+                views.add(new ReplayResponse.MoveView(
+                        i + 1,
+                        move.getPlayerId(),
+                        move.getSymbol(),
+                        move.getLocation(),
+                        move.getDateSave()
+                ));
+            }
+
+            return new ReplayResponse(game.getGameId(), views);
+        }
     }
 
     @Override
