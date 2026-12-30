@@ -1,6 +1,6 @@
 package com.svi.training.tictactoe.config;
 
-import com.svi.training.tictactoe.util.FileUtils;
+import com.svi.training.tictactoe.util.FileUtil;
 import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Component;
 
@@ -15,9 +15,9 @@ public class RecordsInitializer {
 
     @PostConstruct
     public void initialize() {
-        FileUtils.createDirectories(config.getGamesPath());
-        FileUtils.createDirectories(config.getPlayersPath());
-        FileUtils.createDirectories(config.getRoomsPath());
-        FileUtils.createDirectories(config.getPlayerGamesPath());
+        FileUtil.createDirectories(config.getGamesPath());
+        FileUtil.createDirectories(config.getPlayersPath());
+        FileUtil.createDirectories(config.getRoomsPath());
+        FileUtil.createDirectories(config.getPlayerGamesPath());
     }
 }

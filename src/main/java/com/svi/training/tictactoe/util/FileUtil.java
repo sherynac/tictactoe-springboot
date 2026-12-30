@@ -7,11 +7,15 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
-public final class FileUtils {
-    private FileUtils() {
+public final class FileUtil {
+
+    private static final String DELIMITER = ",";
+    private static final String MISSING_ID = "-";
+
+    private FileUtil() {
     }
 
     public static void createDirectories(Path folder) {
@@ -23,19 +27,13 @@ public final class FileUtils {
     }
 
     public static List<String> readLines(Path file) {
-        List<String> lines;
         try {
-            lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+            return Files.readAllLines(file, StandardCharsets.UTF_8).stream()
+                    .filter(line -> !line.isBlank())
+                    .toList();
         } catch (IOException e) {
             throw new UncheckedIOException("Could not read " + file, e);
         }
-        List<String> result = new ArrayList<>();
-        for (String line : lines) {
-            if (!line.trim().isEmpty()) {
-                result.add(line);
-            }
-        }
-        return result;
     }
 
     public static void writeLines(Path file, List<String> lines) {
@@ -72,7 +70,7 @@ public final class FileUtils {
 
     public static List<Path> listFiles(Path folder, String glob) {
         if (!Files.isDirectory(folder)) {
-            return Collections.emptyList();
+            return List.of();
         }
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(folder, glob)) {
             List<Path> files = new ArrayList<>();
@@ -81,5 +79,26 @@ public final class FileUtils {
         } catch (IOException e) {
             throw new UncheckedIOException("Could not list files in " + folder, e);
         }
+    }
+
+    public static String formatRecord(List<String> values) {
+        boolean invalid = values.stream()
+                .anyMatch(value -> value.matches("(?s).*[,\"\\r\\n].*"));
+        if (invalid) {
+            throw new IllegalArgumentException("Record value contains a reserved character");
+        }
+        return String.join(DELIMITER, values);
+    }
+
+    public static List<String> parseRecord(String text) {
+        return List.of(text.split(DELIMITER, -1));
+    }
+
+    public static String formatOptionalUuid(UUID id) {
+        return id != null ? id.toString() : MISSING_ID;
+    }
+
+    public static UUID parseOptionalUuid(String value) {
+        return MISSING_ID.equals(value) ? null : UUID.fromString(value);
     }
 }
