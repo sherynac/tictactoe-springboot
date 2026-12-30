@@ -6,8 +6,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -18,14 +16,6 @@ public final class FileUtil {
     private static final String MISSING_ID = "-";
 
     private FileUtil() {
-    }
-
-    public static void createDirectories(Path folder) {
-        try {
-            Files.createDirectories(folder);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Could not create folder " + folder, e);
-        }
     }
 
     public static List<String> readLines(Path file) {
@@ -39,37 +29,12 @@ public final class FileUtil {
     }
 
     public static void writeLines(Path file, List<String> lines) {
-        writeAtomically(file, tmp -> Files.write(tmp, lines, StandardCharsets.UTF_8));
-    }
-
-    private static void writeAtomically(Path file, FileWriter writer) {
-        Path tmp = null;
         try {
-            Path parent = file.toAbsolutePath().getParent();
-            Files.createDirectories(parent);
-            tmp = Files.createTempFile(parent, "write-", ".tmp");
-            writer.write(tmp);
-            try {
-                Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException ex) {
-                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException("Could not write " + file, e);
-        } finally {
-            if (tmp != null) {
-                try {
-                    Files.deleteIfExists(tmp);
-                } catch (IOException e) {
-                    throw new UncheckedIOException("Could not clean up " + tmp, e);
-                }
-            }
+            Files.createDirectories(file.toAbsolutePath().getParent());
+            Files.write(file, lines, StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Could not write " + file, ex);
         }
-    }
-
-    @FunctionalInterface
-    private interface FileWriter {
-        void write(Path file) throws IOException;
     }
 
     public static void appendLine(Path file, String line) {
@@ -87,7 +52,12 @@ public final class FileUtil {
     }
 
     public static void writeText(Path file, String text) {
-        writeAtomically(file, tmp -> Files.writeString(tmp, text, StandardCharsets.UTF_8));
+        try {
+            Files.createDirectories(file.toAbsolutePath().getParent());
+            Files.writeString(file, text, StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Could not write " + file, ex);
+        }
     }
 
     public static List<Path> listFiles(Path folder, String glob) {
