@@ -2,7 +2,7 @@
   "info": {
     "name": "TicTacToe API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "TicTacToe API collection for the Spring Boot backend. Includes player, room, game move, end-game, score, rematch, and replay scenarios. The 'Game' folder creates its own players and room, plays a complete game, and verifies replay. Leave-room tests cover repeated leave requests and both players leaving after a finished room is closed. Run dependent requests in folder order."
+    "description": "TicTacToe API collection for the Spring Boot backend. Game moves use POST /api/v1/games/{gameId}/save and replay uses GET /api/v1/games/{gameId}. Room watching uses GET /api/v1/rooms/{roomId}/watch. Includes player, room, move, end-game, score, rematch, and replay scenarios. Run dependent requests in folder order."
   },
   "variable": [
     {
@@ -2617,7 +2617,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/moves",
+            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/save",
             "body": {
               "mode": "raw",
               "raw": "{\"playerId\":\"{{replayGuestId}}\",\"symbol\":\"O\",\"location\":0}"
@@ -2645,7 +2645,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/moves",
+            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/save",
             "body": {
               "mode": "raw",
               "raw": "{\"playerId\":\"{{replayHostId}}\",\"symbol\":\"X\",\"location\":4}"
@@ -2675,7 +2675,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/moves",
+            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/save",
             "body": {
               "mode": "raw",
               "raw": "{\"playerId\":\"{{replayGuestId}}\",\"symbol\":\"O\",\"location\":4}"
@@ -2703,7 +2703,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/moves",
+            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/save",
             "body": {
               "mode": "raw",
               "raw": "{\"playerId\":\"{{replayGuestId}}\",\"symbol\":\"O\",\"location\":0}"
@@ -2731,7 +2731,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/moves",
+            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/save",
             "body": {
               "mode": "raw",
               "raw": "{\"playerId\":\"{{replayHostId}}\",\"symbol\":\"X\",\"location\":1}"
@@ -2759,7 +2759,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/moves",
+            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/save",
             "body": {
               "mode": "raw",
               "raw": "{\"playerId\":\"{{replayGuestId}}\",\"symbol\":\"O\",\"location\":3}"
@@ -2787,7 +2787,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/moves",
+            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/save",
             "body": {
               "mode": "raw",
               "raw": "{\"playerId\":\"{{replayHostId}}\",\"symbol\":\"X\",\"location\":7}"
@@ -2812,7 +2812,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/replay"
+            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}"
           },
           "event": [
             {
@@ -2839,7 +2839,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/games/00000000-0000-0000-0000-000000000000/replay"
+            "url": "{{baseUrl}}/api/v1/games/00000000-0000-0000-0000-000000000000"
           },
           "event": [
             {
@@ -2858,7 +2858,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/v1/games/abc/replay"
+            "url": "{{baseUrl}}/api/v1/games/abc"
           },
           "event": [
             {
