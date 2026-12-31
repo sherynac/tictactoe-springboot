@@ -12,7 +12,7 @@ import java.util.UUID;
 
 public interface RoomGameCoordinator {
     Game startJoinedGame(Room room);
-    GameInfoResponse saveMove(UUID gameId, SaveMoveRequest request);
-    EndGameResponse endGame(UUID gameId, EndGameRequest request);
+    GameInfoResponse saveMove(SaveMoveRequest request);
+    EndGameResponse endGame(EndGameRequest request);
     RematchResponse rematch(UUID roomId, RematchRequest request);
 }

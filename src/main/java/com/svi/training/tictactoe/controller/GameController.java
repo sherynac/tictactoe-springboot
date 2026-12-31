@@ -26,18 +26,16 @@ public class GameController {
         this.coordinatorService = coordinatorService;
     }
 
-    @PostMapping("/{gameId}/end")
-    public ResponseEntity<EndGameResponse> endGame(@PathVariable UUID gameId,
-                                                   @Valid @RequestBody EndGameRequest request) {
-        EndGameResponse response = coordinatorService.endGame(gameId, request);
+    @PostMapping("/end")
+    public ResponseEntity<EndGameResponse> endGame(@Valid @RequestBody EndGameRequest request) {
+        EndGameResponse response = coordinatorService.endGame(request);
         return ResponseEntity.status(HttpStatus.OK)
                 .body(response);
     }
 
-    @PostMapping("/{gameId}/save")
-    public ResponseEntity<GameInfoResponse> saveMove(@PathVariable UUID gameId,
-                                                     @Valid @RequestBody SaveMoveRequest request) {
-        GameInfoResponse response = coordinatorService.saveMove(gameId, request);
+    @PostMapping("/save")
+    public ResponseEntity<GameInfoResponse> saveMove(@Valid @RequestBody SaveMoveRequest request) {
+        GameInfoResponse response = coordinatorService.saveMove(request);
         return ResponseEntity.status(HttpStatus.OK)
                 .body(response);
     }

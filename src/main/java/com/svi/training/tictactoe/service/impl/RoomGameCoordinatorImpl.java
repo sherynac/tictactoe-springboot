@@ -67,19 +67,19 @@ public class RoomGameCoordinatorImpl implements RoomGameCoordinator {
     }
 
     @Override
-    public GameInfoResponse saveMove(UUID gameId, SaveMoveRequest request) {
+    public GameInfoResponse saveMove(SaveMoveRequest request) {
         synchronized (lock) {
             Room room;
 
             try {
-                room = currentRoom(gameId);
+                room = currentRoom(request.gameId());
             } catch (GameConflictException ex) {
-                Game game = gameService.getGame(gameId);
+                Game game = gameService.getGame(request.gameId());
                 events.publishEvent(new GameMoveRejectedEvent(game.getRoomId(), request.playerId(), ex.getMessage()));
                 throw ex;
             }
 
-            Game game = gameService.saveMove(gameId, request);
+            Game game = gameService.saveMove(request.gameId(), request);
             updateAfterMove(room, game);
 
             return gameMapper.toGameInfoResponse(game);
@@ -87,11 +87,11 @@ public class RoomGameCoordinatorImpl implements RoomGameCoordinator {
     }
 
     @Override
-    public EndGameResponse endGame(UUID gameId, EndGameRequest request) {
+    public EndGameResponse endGame(EndGameRequest request) {
         synchronized (lock) {
-            Room room = currentRoom(gameId);
+            Room room = currentRoom(request.gameId());
 
-            Game game = gameService.endGame(gameId, request);
+            Game game = gameService.endGame(request.gameId(), request);
             updateAfterMove(room, game);
 
             return gameMapper.toEndGameResponse(game);
