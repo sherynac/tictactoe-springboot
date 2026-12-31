@@ -110,9 +110,20 @@ public class RoomServiceImpl implements RoomService {
             Room room = findRoomById(roomId);
             UUID playerId = request.playerId();
 
-            if (!playerId.equals(room.getHostPlayerId())
-                    && !playerId.equals(room.getGuestPlayerId())) {
+            if (!playerId.equals(room.getHostPlayerId()) && !playerId.equals(room.getGuestPlayerId())) {
                 throw new RoomMembershipException(ErrorMessages.PLAYER_NOT_IN_ROOM.getMessage());
+            }
+
+            if (room.getRoomStatus() == RoomStatus.CLOSED) {
+                playerRepository.findById(playerId)
+                        .filter(player -> roomId.equals(player.getCurrentRoomId()))
+                        .ifPresent(player -> playerRepository.updateRoom(
+                                playerId,
+                                null,
+                                PlayerStatus.AVAILABLE
+                        ));
+
+                return;
             }
 
             if (room.getRoomStatus() != RoomStatus.WAITING && room.getRoomStatus() != RoomStatus.FINISHED) {

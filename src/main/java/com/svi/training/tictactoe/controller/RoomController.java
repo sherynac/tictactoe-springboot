@@ -69,7 +69,7 @@ public class RoomController {
                 .body(response);
     }
 
-    @GetMapping("/{roomId}")
+    @GetMapping("/{roomId}/watch")
     public ResponseEntity<WatchRoomResponse> watchRoom(@PathVariable UUID roomId) {
         WatchRoomResponse response = roomService.watchRoom(roomId);
         return ResponseEntity.status(HttpStatus.OK)
