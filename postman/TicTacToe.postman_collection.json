@@ -2,7 +2,7 @@
   "info": {
     "name": "TicTacToe API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "TicTacToe API collection for the Spring Boot backend. Game moves use POST /api/v1/games/{gameId}/save and replay uses GET /api/v1/games/{gameId}. Room watching uses GET /api/v1/rooms/{roomId}/watch. Includes player, room, move, end-game, score, rematch, and replay scenarios. Run dependent requests in folder order."
+    "description": "TicTacToe API collection for the Spring Boot backend. Game moves use POST /api/v1/games/{gameId}/save and replay uses GET /api/v1/games/{gameId}. Room watching uses GET /api/v1/rooms/{roomId}/watch. Includes player, room, move, end-game, score, rematch, and replay scenarios. Run dependent requests in folder order.\n\nGameController update: POST /games/save and POST /games/end now receive gameId in the JSON request body. GET /games/{gameId} remains a path-based replay lookup."
   },
   "variable": [
     {
@@ -2047,10 +2047,10 @@
                     "value": "application/json"
                   }
                 ],
-                "url": "{{baseUrl}}/api/v1/games/{{gameId}}/end",
+                "url": "{{baseUrl}}/api/v1/games/end",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"playerId\":\"{{hostId}}\"}"
+                  "raw": "{\"gameId\":\"{{gameId}}\",\"playerId\":\"{{hostId}}\"}"
                 }
               },
               "event": [
@@ -2384,10 +2384,10 @@
                     "value": "application/json"
                   }
                 ],
-                "url": "{{baseUrl}}/api/v1/games/{{rematchGameId}}/end",
+                "url": "{{baseUrl}}/api/v1/games/end",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\"playerId\":\"{{hostId}}\"}"
+                  "raw": "{\"gameId\":\"{{rematchGameId}}\",\"playerId\":\"{{hostId}}\"}"
                 }
               },
               "event": [
@@ -2617,10 +2617,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/save",
+            "url": "{{baseUrl}}/api/v1/games/save",
             "body": {
               "mode": "raw",
-              "raw": "{\"playerId\":\"{{replayGuestId}}\",\"symbol\":\"O\",\"location\":0}"
+              "raw": "{\"gameId\":\"{{replayGameId}}\",\"playerId\":\"{{replayGuestId}}\",\"symbol\":\"O\",\"location\":0}"
             }
           },
           "event": [
@@ -2645,10 +2645,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/save",
+            "url": "{{baseUrl}}/api/v1/games/save",
             "body": {
               "mode": "raw",
-              "raw": "{\"playerId\":\"{{replayHostId}}\",\"symbol\":\"X\",\"location\":4}"
+              "raw": "{\"gameId\":\"{{replayGameId}}\",\"playerId\":\"{{replayHostId}}\",\"symbol\":\"X\",\"location\":4}"
             }
           },
           "event": [
@@ -2675,10 +2675,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/save",
+            "url": "{{baseUrl}}/api/v1/games/save",
             "body": {
               "mode": "raw",
-              "raw": "{\"playerId\":\"{{replayGuestId}}\",\"symbol\":\"O\",\"location\":4}"
+              "raw": "{\"gameId\":\"{{replayGameId}}\",\"playerId\":\"{{replayGuestId}}\",\"symbol\":\"O\",\"location\":4}"
             }
           },
           "event": [
@@ -2703,10 +2703,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/save",
+            "url": "{{baseUrl}}/api/v1/games/save",
             "body": {
               "mode": "raw",
-              "raw": "{\"playerId\":\"{{replayGuestId}}\",\"symbol\":\"O\",\"location\":0}"
+              "raw": "{\"gameId\":\"{{replayGameId}}\",\"playerId\":\"{{replayGuestId}}\",\"symbol\":\"O\",\"location\":0}"
             }
           },
           "event": [
@@ -2731,10 +2731,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/save",
+            "url": "{{baseUrl}}/api/v1/games/save",
             "body": {
               "mode": "raw",
-              "raw": "{\"playerId\":\"{{replayHostId}}\",\"symbol\":\"X\",\"location\":1}"
+              "raw": "{\"gameId\":\"{{replayGameId}}\",\"playerId\":\"{{replayHostId}}\",\"symbol\":\"X\",\"location\":1}"
             }
           },
           "event": [
@@ -2759,10 +2759,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/save",
+            "url": "{{baseUrl}}/api/v1/games/save",
             "body": {
               "mode": "raw",
-              "raw": "{\"playerId\":\"{{replayGuestId}}\",\"symbol\":\"O\",\"location\":3}"
+              "raw": "{\"gameId\":\"{{replayGameId}}\",\"playerId\":\"{{replayGuestId}}\",\"symbol\":\"O\",\"location\":3}"
             }
           },
           "event": [
@@ -2787,10 +2787,10 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/games/{{replayGameId}}/save",
+            "url": "{{baseUrl}}/api/v1/games/save",
             "body": {
               "mode": "raw",
-              "raw": "{\"playerId\":\"{{replayHostId}}\",\"symbol\":\"X\",\"location\":7}"
+              "raw": "{\"gameId\":\"{{replayGameId}}\",\"playerId\":\"{{replayHostId}}\",\"symbol\":\"X\",\"location\":7}"
             }
           },
           "event": [
