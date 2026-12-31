@@ -34,7 +34,7 @@ public class GameController {
                 .body(response);
     }
 
-    @PostMapping("/{gameId}/moves")
+    @PostMapping("/{gameId}/save")
     public ResponseEntity<GameInfoResponse> saveMove(@PathVariable UUID gameId,
                                                      @Valid @RequestBody SaveMoveRequest request) {
         GameInfoResponse response = coordinatorService.saveMove(gameId, request);
@@ -42,7 +42,7 @@ public class GameController {
                 .body(response);
     }
 
-    @GetMapping("/{gameId}/replay")
+    @GetMapping("/{gameId}")
     public ResponseEntity<ReplayResponse> getReplay(@PathVariable UUID gameId) {
         ReplayResponse response = gameService.getReplay(gameId);
         return ResponseEntity.ok(response);

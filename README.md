@@ -1,162 +1,145 @@
-# Tic Tac Toe Spring Boot
+# Tic-Tac-Toe Backend
 
-Java 25 and Spring Boot 4 backend for the Tic Tac Toe application. Players can create rooms, join games, submit moves, forfeit games, request rematches, view room scores, and retrieve player game history and game replays.
+A REST API and WebSocket backend for a multiplayer Tic-Tac-Toe application. It manages players, rooms, games, moves, scores, rematches, and spectator access.
 
-Game, player, room, move, and score records are stored in separate comma-separated text files under `records/`.
+## Tech Stack
 
-## Requirements
+- Java 25
+- Spring Boot 4.2.1
+- Spring MVC
+- Jakarta Bean Validation
+- Spring WebSocket with STOMP
+- Maven
+- File-based persistence under `records/`
+
+## Getting Started
+
+### Requirements
 
 - JDK 25
-- Maven Wrapper (included in the repository)
+- Maven (or use the included Maven Wrapper)
 
-## Run
+### Run the application
 
-From the repository root:
+Windows:
 
-**Windows (PowerShell):**
-
-```powershell
-.\mvnw.cmd clean package
+```bash
 .\mvnw.cmd spring-boot:run
 ```
 
-The application runs on port `8081` by default.
+macOS/Linux:
 
-Check the application health:
-
-```http
-GET http://localhost:8081/actuator/health
+```bash
+./mvnw spring-boot:run
 ```
 
-Application settings are in `src/main/resources/application.properties`. Record paths are relative to the process working directory.
+The server runs at `http://localhost:8081`.
+
+Build the application on Windows with:
+
+```bash
+.\mvnw.cmd clean package
+```
+
+On macOS/Linux, use `./mvnw clean package`.
+
+## Configuration and Data Storage
+
+Application settings are in `src/main/resources/application.properties`:
+
+```properties
+server.port=8081
+game.history.paths.games=./records/games
+game.history.paths.players=./records/players
+game.history.paths.rooms=./records/rooms
+game.history.paths.moves=./records/moves
+game.history.paths.scores=./records/scores
+```
+
+The backend stores game, player, room, move, and score records in separate configured directories. These paths are relative to the application's working directory.
 
 ## REST API
 
-Base URL:
+Base URL: `http://localhost:8081/api/v1`
 
-```text
-http://localhost:8081/api/v1
-```
-
-Successful responses return their response DTO directly. Endpoints that accept request bodies use JSON. UUID path and body values must be valid UUIDs.
+All request bodies use JSON. Include `Content-Type: application/json` when sending a body.
 
 ### Players
 
-| Method | Path | Purpose | Success |
-| --- | --- | --- | --- |
+| Method | Endpoint | Description | Success |
+|---|---|---|---|
 | `POST` | `/players` | Create a player | `201 Created` |
-| `GET` | `/players` | List player statistics | `200 OK` |
+| `GET` | `/players` | Get player statistics | `200 OK` |
 | `GET` | `/players/{playerId}/games?page=1` | Get a player's paginated game history | `200 OK` |
 
-Create player:
+Create player body:
 
 ```json
 {
-  "playerName": "Alice"
+  "playerName": "Player One"
 }
 ```
 
-Player names must be 1–15 characters after trimming and may contain letters, numbers, and spaces.
-
-Player game history uses a 1-based `page` query parameter. The response contains the games and pagination information. The default page is `1`.
+Player names are trimmed, required, limited to 15 characters, and may contain only letters, numbers, and spaces. Duplicate names are rejected.
 
 ### Rooms
 
-| Method | Path | Purpose | Success |
-| --- | --- | --- | --- |
-| `POST` | `/rooms` | Create a room | `201 Created` |
+| Method | Endpoint | Description | Success |
+|---|---|---|---|
+| `POST` | `/rooms` | Create a room for a host player | `201 Created` |
 | `GET` | `/rooms?roomKey={roomKey}` | Look up a room using its room key | `200 OK` |
-| `POST` | `/rooms/{roomId}/join` | Join a waiting room; joining starts the game when the second player joins | `200 OK` |
-| `GET` | `/rooms/{roomId}` | Retrieve room/game information for watching | `200 OK` |
-| `POST` | `/rooms/{roomId}/leave` | Close a waiting or finished room | `204 No Content` |
-| `GET` | `/rooms/{roomId}/score` | Retrieve room score totals | `200 OK` |
-| `POST` | `/rooms/{roomId}/rematch` | Request or accept a rematch | `200 OK` or `201 Created` |
+| `POST` | `/rooms/{roomId}/join` | Join a waiting room as the second player | `200 OK` |
+| `GET` | `/rooms/{roomId}/watch` | Retrieve room/game state for a spectator | `200 OK` |
+| `POST` | `/rooms/{roomId}/leave` | Leave and close an eligible room | `204 No Content` |
+| `GET` | `/rooms/{roomId}/score` | Get the room's accumulated score | `200 OK` |
+| `POST` | `/rooms/{roomId}/rematch` | Request a rematch; the second request starts it | `200 OK` or `201 Created` |
 
-Create room:
-
-```json
-{
-  "hostPlayerId": "<player-uuid>"
-}
-```
-
-Join room:
+Create room body:
 
 ```json
 {
-  "playerId": "<player-uuid>"
+  "hostPlayerId": "PLAYER_UUID"
 }
 ```
 
-Leave room:
+Join and leave body:
 
 ```json
 {
-  "playerId": "<player-uuid>"
+  "playerId": "PLAYER_UUID"
 }
 ```
 
-Request or accept a rematch:
+Rematch body:
 
 ```json
 {
-  "gameId": "<finished-game-uuid>",
-  "playerId": "<player-uuid>"
+  "gameId": "GAME_UUID",
+  "playerId": "PLAYER_UUID"
 }
 ```
 
-Both players must request a rematch for the same latest finished game before a new game starts. A successful first request returns `200 OK`; when the rematch starts, the response is `201 Created`.
+The host is assigned `X`; the guest is assigned `O`. A room begins in `WAITING`. When the guest joins, the backend starts the game and the room moves to `IN_GAME`. When a game ends, the room moves to `FINISHED`. An eligible leave request closes the room.
 
 ### Games
 
-| Method | Path | Purpose | Success |
-| --- | --- | --- | --- |
-| `POST` | `/games/{gameId}/moves` | Submit a move | `200 OK` |
-| `POST` | `/games/{gameId}/end` | Forfeit/end a game | `200 OK` |
-| `GET` | `/games/{gameId}/replay` | Retrieve the game's moves in replay order | `200 OK` |
+| Method | Endpoint | Description | Success |
+|---|---|---|---|
+| `POST` | `/games/{gameId}/save` | Save a move | `200 OK` |
+| `POST` | `/games/{gameId}/end` | End/forfeit the game | `200 OK` |
+| `GET` | `/games/{gameId}` | Retrieve the move replay | `200 OK` |
 
-Save move:
+Save move body:
 
 ```json
 {
-  "playerId": "<player-uuid>",
+  "playerId": "PLAYER_UUID",
   "symbol": "X",
   "location": 4
 }
 ```
 
-End game (forfeit):
-
-```json
-{
-  "playerId": "<player-uuid>"
-}
-```
-
-Replay returns the game ID and an ordered list of moves. Each move view contains its move number, player ID, symbol, board location, and save timestamp.
-
-Example response shape:
-
-```json
-{
-  "gameId": "<game-uuid>",
-  "moves": [
-    {
-      "moveNumber": 1,
-      "playerId": "<player-uuid>",
-      "symbol": "X",
-      "location": 4,
-      "savedAt": "2026-12-31T10:00:00Z"
-    }
-  ]
-}
-```
-
-### Game rules
-
-- The first player (room host) is assigned `X`; the second player (guest) is assigned `O`.
-- `X` moves first.
-- Board locations are numbered `0` through `8` in row-major order:
+`symbol` must be `X` or `O`. `location` is a zero-based board index from `0` to `8`:
 
 ```text
 0 | 1 | 2
@@ -166,93 +149,120 @@ Example response shape:
 6 | 7 | 8
 ```
 
-- A move is rejected if the game has ended, the player is not part of the game, the supplied symbol does not match the player's assigned symbol, it is not that player's turn, or the selected cell is occupied.
-- A location outside `0`–`8` fails request validation.
-- A win or draw completes the game. Forfeiting awards the win to the opponent.
-- Replay is read-only and returns the saved moves in their original order.
+The backend validates the game state, player/symbol association, turn order, and whether the selected cell is available.
 
-## Live updates (STOMP over WebSocket)
+End game body:
 
-Connect a STOMP client to:
+```json
+{
+  "playerId": "PLAYER_UUID"
+}
+```
+
+The replay response contains the game ID and an ordered list of moves. Each move includes its move number, player ID, symbol, board location, and save timestamp.
+
+## WebSocket
+
+The backend exposes a STOMP WebSocket endpoint:
 
 ```text
-/ws
+ws://localhost:8081/ws
 ```
 
-Subscribe to the following destinations:
+Clients subscribe to these destinations:
 
-| Destination | Contents |
-| --- | --- |
-| `/topic/rooms/{roomId}` | Game state updates, including game start and changed game state |
+| Destination | Purpose |
+|---|---|
+| `/topic/rooms/{roomId}` | Game started and game state changed events |
 | `/topic/rooms/{roomId}/rematch` | Rematch request notifications |
-| `/topic/rooms/{roomId}/errors` | Rejected move notifications containing `playerId` and `message` |
+| `/topic/rooms/{roomId}/errors` | Move rejection notifications |
 
-Moves are submitted through the REST endpoint `POST /api/v1/games/{gameId}/moves`. The backend publishes game updates to the room topic after relevant game changes.
+The WebSocket broadcasts server-side events to subscribed clients. REST endpoints remain responsible for commands such as saving a move, ending a game, joining a room, and requesting a rematch.
 
-## Error responses
+## Game and Room States
 
-Request validation and application errors are handled centrally and returned as structured error responses. Common cases include:
+### Room status
 
-| Status | Meaning / examples |
-| --- | --- |
-| `400 Bad Request` | Malformed JSON, invalid request fields, invalid UUID or parameter |
-| `404 Not Found` | Player, room, or game does not exist |
-| `409 Conflict` | Conflicting room/game operation, such as an already-ended game or a room that cannot be joined |
-| `422 Unprocessable Entity` | A move is structurally valid but violates a game rule, such as wrong turn, symbol mismatch, or occupied cell |
-| `500 Internal Server Error` | Unexpected server-side error |
+- `WAITING` — waiting for the second player.
+- `IN_GAME` — a game is currently active.
+- `FINISHED` — the current game has ended.
+- `CLOSED` — the room has been closed.
 
-The exact status for a business exception follows its exception handler mapping.
+### Game status
 
-## Persistence
+- `IN_PROGRESS` — moves can be made.
+- `COMPLETED` — the game ended normally.
+- `ABANDONED` — the game ended by forfeit/abandonment.
 
-The application stores records as flat text files. Paths are configured in `src/main/resources/application.properties`:
+### Player status
 
-```properties
-game.history.paths.games=./records/games
-game.history.paths.players=./records/players
-game.history.paths.rooms=./records/rooms
-game.history.paths.moves=./records/moves
-game.history.paths.scores=./records/scores
+- `AVAILABLE`
+- `IN_ROOM`
+- `IN_GAME`
+
+## Error Responses
+
+Errors use a consistent JSON structure:
+
+```json
+{
+  "timestamp": "2026-01-01T00:00:00Z",
+  "status": 422,
+  "error": "Unprocessable Content",
+  "message": "Description of the error",
+  "path": "/api/v1/games/GAME_UUID/save",
+  "fieldErrors": null
+}
 ```
 
-| Path | Contents |
-| --- | --- |
-| `records/players/{playerId}_info.txt` | Player name, status, current room ID, and game IDs |
-| `records/rooms/{roomId}.txt` | Room key, status, host/guest IDs, current game ID, rematch state, and creation timestamp |
-| `records/games/{gameId}_info.txt` | Room ID, host/guest IDs, status, board, next symbol, winner, end reason, and timestamps |
-| `records/moves/{gameId}.txt` | Move history for a game |
-| `records/scores/{roomId}_score.txt` | Host wins, guest wins, and draws |
+Validation failures include `fieldErrors`, containing the invalid field and its validation message.
 
-Missing values are represented by `-`. Player game IDs are separated by `|`. The board uses `:` to represent empty cells. Move history is ordered by turn number.
-
-Room scores are recalculated from completed and forfeited games and saved when changed. A rematch creates a new game rather than resetting the previous game. On startup, unfinished game/room state can be reconciled from saved moves and scores are refreshed.
-
-Writes are coordinated within one application instance and go directly to the configured files. This file-based persistence is not a substitute for a multi-instance transactional database.
-
-**Important:** Back up existing `records/` data before changing persistence layouts or running a migration. The current layout does not automatically convert files from the previous layout.
+| Status | Meaning |
+|---|---|
+| `400 Bad Request` | Invalid request body, invalid parameter, or validation failure |
+| `404 Not Found` | Requested player, room, game, or endpoint was not found |
+| `409 Conflict` | Duplicate player name or conflicting room/game state |
+| `422 Unprocessable Content` | Invalid move or room membership/business-rule violation |
+| `415 Unsupported Media Type` | Unsupported request content type |
+| `500 Internal Server Error` | Unexpected server error |
 
 ## Postman
 
-Import the collection:
+Import `TicTacToe.postman_collection.final.json` into Postman.
 
-```text
-postman/TicTacToe.postman_collection.json
-```
-
-Set the collection's `baseUrl` variable to the running application URL if needed:
+Set the collection variable `baseUrl` to:
 
 ```text
 http://localhost:8081
 ```
 
-Run the requests in a logical order:
+Run dependent requests in folder order. The collection creates test players and rooms, then uses generated IDs in subsequent requests. The Game folder includes a complete game sequence and replay checks.
 
-1. Health
-2. Players
-3. Rooms
-4. Join and Watch
-5. Game Moves
-6. End Game, Score, and Rematch
-7. Replay
+## Project Structure
 
-Some requests depend on IDs returned by earlier setup requests. Run the relevant setup requests before dependent requests.
+```text
+src/main/java/com/svi/training/tictactoe/
+├── config/          # WebSocket and records configuration/initialization
+├── controller/      # REST controllers
+├── dto/             # Request and response records
+├── entity/          # Player, Room, Game, Move, and score models
+├── enums/           # Statuses, symbols, and messages
+├── event/           # Application events
+├── exception/       # Domain exceptions and global exception handling
+├── mapper/          # Entity/DTO mapping
+├── realtime/        # Application event listeners and WebSocket broadcasts
+├── repository/      # Persistence interfaces and file-backed implementations
+├── service/         # Service contracts and lifecycle coordination
+└── util/            # Board, file, entity, and room-key utilities
+```
+
+### Main responsibilities
+
+- `PlayerController` and `PlayerService` handle player creation, statistics, and game history.
+- `RoomController` and `RoomService` handle room creation, lookup, joining, watching, leaving, and room lifecycle.
+- `GameController` exposes game move, end-game, and replay endpoints.
+- `RoomGameCoordinator` coordinates operations that affect both a room and its active game, including starting games, processing moves, ending games, and rematches.
+- `GameService` handles game state, move, and replay operations.
+- `ScoreService` handles room score operations.
+- `RoomGameEventListener` broadcasts application events through WebSocket destinations.
+- Repository implementations persist records to the configured files.
