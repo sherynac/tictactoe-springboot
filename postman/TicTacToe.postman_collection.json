@@ -2,7 +2,7 @@
   "info": {
     "name": "TicTacToe API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "TicTacToe API collection. The '8. Game Moves & Replay' folder creates its own players and room, plays a complete game, and verifies the replay endpoint. Run requests in folder order."
+    "description": "TicTacToe API collection for the Spring Boot backend. Includes player, room, game move, end-game, score, rematch, and replay scenarios. The 'Game' folder creates its own players and room, plays a complete game, and verifies replay. Leave-room tests cover repeated leave requests and both players leaving after a finished room is closed. Run dependent requests in folder order."
   },
   "variable": [
     {
@@ -1344,7 +1344,7 @@
               ]
             },
             {
-              "name": "Leave - Room Already Closed",
+              "name": "Leave - Same Player Leaves Already Closed Room",
               "request": {
                 "method": "POST",
                 "header": [
@@ -1365,9 +1365,8 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('Status is 409', () => pm.response.to.have.status(409));",
-                      "pm.test('Message', () => pm.expect(pm.response.json().message).to.eql(\"Only waiting or finished rooms can be closed\"));",
-                      "pm.test('Error shape', () => { const e = pm.response.json(); pm.expect(e.status).to.eql(409); pm.expect(e).to.include.keys('timestamp','error','message','path'); });"
+                      "pm.test('Status is 204', () => pm.response.to.have.status(204));",
+                      "pm.test('Already-closed leave is idempotent', () => pm.expect(pm.response.text()).to.eql(''));"
                     ]
                   }
                 }
@@ -1436,7 +1435,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}"
+                "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}/watch"
               },
               "event": [
                 {
@@ -1492,7 +1491,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}"
+                "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}/watch"
               },
               "event": [
                 {
@@ -1984,7 +1983,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}"
+                "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}/watch"
               },
               "event": [
                 {
@@ -2004,7 +2003,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": "{{baseUrl}}/api/v1/rooms/00000000-0000-0000-0000-000000000000"
+                "url": "{{baseUrl}}/api/v1/rooms/00000000-0000-0000-0000-000000000000/watch"
               },
               "event": [
                 {
@@ -2024,7 +2023,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": "{{baseUrl}}/api/v1/rooms/abc"
+                "url": "{{baseUrl}}/api/v1/rooms/abc/watch"
               },
               "event": [
                 {
@@ -2071,7 +2070,7 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}"
+                "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}/watch"
               },
               "event": [
                 {
@@ -2404,7 +2403,7 @@
               ]
             },
             {
-              "name": "Leave - Guest Leaves Finished Room",
+              "name": "Leave - Guest Closes Finished Room",
               "request": {
                 "method": "POST",
                 "header": [
@@ -2426,6 +2425,40 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('Status is 204', () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Leave - Host Leaves After Guest Closed Finished Room",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/rooms/{{roomId}}/leave",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"playerId\":\"{{hostId}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204', () => pm.response.to.have.status(204));",
+                      "pm.test('Second player can leave an already-closed room', () => pm.expect(pm.response.text()).to.eql(''));"
                     ]
                   }
                 }
