@@ -125,14 +125,15 @@ The host is assigned `X`; the guest is assigned `O`. A room begins in `WAITING`.
 
 | Method | Endpoint | Description | Success |
 |---|---|---|---|
-| `POST` | `/games/{gameId}/save` | Save a move | `200 OK` |
-| `POST` | `/games/{gameId}/end` | End/forfeit the game | `200 OK` |
+| `POST` | `/games/save` | Save a move (gameId is supplied in the request body) | `200 OK` |
+| `POST` | `/games/end` | End/forfeit the game (gameId is supplied in the request body) | `200 OK` |
 | `GET` | `/games/{gameId}` | Retrieve the move replay | `200 OK` |
 
 Save move body:
 
 ```json
 {
+  "gameId": "GAME_UUID",
   "playerId": "PLAYER_UUID",
   "symbol": "X",
   "location": 4
@@ -210,7 +211,7 @@ Errors use a consistent JSON structure:
   "status": 422,
   "error": "Unprocessable Content",
   "message": "Description of the error",
-  "path": "/api/v1/games/GAME_UUID/save",
+  "path": "/api/v1/games/save",
   "fieldErrors": null
 }
 ```
@@ -266,3 +267,32 @@ src/main/java/com/svi/training/tictactoe/
 - `ScoreService` handles room score operations.
 - `RoomGameEventListener` broadcasts application events through WebSocket destinations.
 - Repository implementations persist records to the configured files.
+
+
+### Game request bodies
+
+The save and end operations now receive `gameId` in the JSON request body, not in the URL.
+
+**Save a move — `POST /api/v1/games/save`**
+
+```json
+{
+  "gameId": "GAME_UUID",
+  "playerId": "PLAYER_UUID",
+  "symbol": "X",
+  "location": 4
+}
+```
+
+**End a game — `POST /api/v1/games/end`**
+
+```json
+{
+  "gameId": "GAME_UUID",
+  "playerId": "PLAYER_UUID"
+}
+```
+
+**Get a replay — `GET /api/v1/games/{gameId}`**
+
+The game ID remains a path variable for replay retrieval.
